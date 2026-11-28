@@ -75,6 +75,28 @@ export const ConectarMeta: React.FC<{ incrustado?: boolean }> = ({ incrustado })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Se fue a Meta por redirección. En la app instalada del iPhone, Meta se abre en una
+  // hoja aparte y esta pantalla nunca se va: el botón se quedaba girando para siempre
+  // (Ana nail's, 28 nov 2026). La conexión ahora se termina en esa hoja; al volver aquí
+  // se suelta el botón, se recarga y, si autorizó varios números, se muestran para elegir.
+  useEffect(() => {
+    if (ocupado !== 'whatsapp' || !necesitaRedireccion()) return;
+    const volvio = () => {
+      if (document.visibilityState !== 'visible') return;
+      setOcupado(null);
+      void recargarBots();
+      api.get<NumerosPendientes | null>('/bots/conexion/whatsapp/pendiente')
+        .then((p) => { if (p?.numeros?.length) { setSede(p.locationId); setNumeros(p); } })
+        .catch(() => undefined);
+    };
+    // Al irse, la pestaña se esconde: se escucha desde un momento después de tocar
+    const t = window.setTimeout(() => {
+      document.addEventListener('visibilitychange', volvio);
+      window.addEventListener('pageshow', volvio);
+    }, 1500);
+    return () => { window.clearTimeout(t); document.removeEventListener('visibilitychange', volvio); window.removeEventListener('pageshow', volvio); };
+  }, [ocupado, recargarBots]);
+
   // La sede activa manda: si se cambia arriba, aquí también
   useEffect(() => { if (actual) setSede(actual.id); }, [actual]);
 
