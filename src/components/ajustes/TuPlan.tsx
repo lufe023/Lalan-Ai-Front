@@ -4,14 +4,16 @@ import { api } from '../../services/api';
 import { usePlan } from '../../context/PlanContext';
 import { UsoDelPlan } from '../plataforma/UsoDelPlan';
 import { AdelantarRespuestas } from './AdelantarRespuestas';
+import { ComoPagar } from './ComoPagar';
+import { useLineaSoporte } from '../../services/lineaSoporte';
 import type { CatalogoModulos } from '../../types/plataforma';
 
-const WHATSAPP_LALAN = '18092299444';
 
 /** En Ajustes: qué incluye su plan y cuánto lleva usado */
 export const TuPlan: React.FC = () => {
   const { miPlan, recargarPlan, verModulo, verBloqueados } = usePlan();
   const [catalogo, setCatalogo] = useState<CatalogoModulos | null>(null);
+  const soporte = useLineaSoporte();
   useEffect(() => { void recargarPlan(); }, [recargarPlan]);
   useEffect(() => { api.get<CatalogoModulos>('/mi-plan/modulos').then(setCatalogo).catch(() => setCatalogo(null)); }, []);
   if (!miPlan) return null;
@@ -26,7 +28,7 @@ export const TuPlan: React.FC = () => {
             <p className="text-[0.6875rem] text-slate-500 dark:text-neutral-400">Lo que incluye y cuánto llevas usado este mes</p>
           </div>
         </div>
-        <a href={`https://wa.me/${WHATSAPP_LALAN}?text=${encodeURIComponent(pedir)}`} target="_blank" rel="noopener" className="text-[0.75rem] font-bold text-[var(--primary)] hover:underline shrink-0">Mejorar mi plan</a>
+        <a href={soporte.wa(pedir)} target="_blank" rel="noopener" className="text-[0.75rem] font-bold text-[var(--primary)] hover:underline shrink-0">Mejorar mi plan</a>
       </div>
       {miPlan.promocion && (
         <div className="p-3 rounded-xl bg-[var(--primary)]/5 border border-[var(--primary)]/30 flex items-start gap-2 text-[0.75rem] text-slate-700 dark:text-neutral-200">
@@ -38,6 +40,7 @@ export const TuPlan: React.FC = () => {
         </div>
       )}
       <UsoDelPlan uso={miPlan.uso} limites={miPlan.limites} cupo={miPlan.cupo} />
+      <ComoPagar />
       <AdelantarRespuestas />
       {miPlan.cupo?.acumula && <p className="text-[0.75rem] text-slate-500 dark:text-neutral-400">Lo que no uses este mes pasa al siguiente (solo un mes, hasta {miPlan.cupo.plan.toLocaleString('es-DO')}).</p>}
       {!!miPlan.cupo?.porCobrar && <p className="text-[0.75rem] text-orange-600">Tienes {miPlan.cupo.porCobrar.toLocaleString('es-DO')} respuestas adelantadas por pagar de tu plan anterior{miPlan.cupo.porCobrarMonto ? ` (${miPlan.cupo.porCobrarMonto.toLocaleString('es-DO')} pesos)` : ''}.</p>}
@@ -53,7 +56,7 @@ export const TuPlan: React.FC = () => {
           <div className="flex flex-wrap gap-1.5">
             {miPlan.paquetes.map((p) => (
               <a key={p.respuestas} target="_blank" rel="noopener"
-                href={`https://wa.me/${WHATSAPP_LALAN}?text=${encodeURIComponent(`Hola, quiero el paquete de ${p.respuestas} respuestas extra (${p.precio} pesos) para mi salón en Lalan.`)}`}
+                href={soporte.wa(`Hola, quiero el paquete de ${p.respuestas} respuestas extra (${p.precio} pesos) para mi salón en Lalan.`)}
                 className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 text-[0.75rem] font-semibold text-slate-700 dark:text-neutral-200 hover:border-[var(--primary)]">
                 +{p.respuestas.toLocaleString('es-DO')} respuestas · {p.precio.toLocaleString('es-DO')} pesos
               </a>

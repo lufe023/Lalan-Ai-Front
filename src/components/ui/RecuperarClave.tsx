@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
+import { useLineaSoporte } from '../../services/lineaSoporte';
 import { BotonAtras } from './BotonAtras';
 import { Loader2, MailCheck, CheckCircle2, MessageCircle } from 'lucide-react';
 import { api } from '../../services/api';
 import { useIrAtras } from '../../hooks/useIrAtras';
 
 const LARGO_MINIMO = 8;
-const WHATSAPP_LALAN = '18092299444';
 
 type Paso = 'correo' | 'codigo' | 'listo' | 'sin-correo';
 
@@ -19,6 +19,7 @@ export const RecuperarClave: React.FC<{ emailInicial?: string; onVolver: (email?
   const [nueva, setNueva] = useState('');
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const soporte = useLineaSoporte();
 
   const pedir = async (e?: React.FormEvent) => {
     e?.preventDefault(); setError('');
@@ -86,7 +87,7 @@ export const RecuperarClave: React.FC<{ emailInicial?: string; onVolver: (email?
         <div className="space-y-3">
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">Te ayudamos por otra vía</h2>
           <p className="text-[0.875rem] text-slate-500 dark:text-neutral-400">Pide a quien administra tu salón que te dé una clave temporal desde Ajustes → Usuarios. Si eres la dueña, escríbenos y te la damos.</p>
-          <a href={`https://wa.me/${WHATSAPP_LALAN}?text=${encodeURIComponent(`Hola, olvidé mi clave de Lalan. Entro con: ${email}.`)}`} target="_blank" rel="noopener"
+          <a href={soporte.wa(`Hola, olvidé mi clave de Lalan. Entro con: ${email}.`)} target="_blank" rel="noopener"
             className="w-full py-3 rounded-xl bg-emerald-600 text-white font-semibold text-sm flex items-center justify-center gap-2"><MessageCircle className="w-4 h-4" /> Escribir a Lalan por WhatsApp</a>
         </div>
       )}

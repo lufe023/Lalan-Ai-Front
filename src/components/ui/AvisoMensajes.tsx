@@ -4,8 +4,8 @@ import { usePlan } from '../../context/PlanContext';
 import { useAuth } from '../../context/AuthContext';
 import { NIVEL_MENSAJES } from '../../types/plataforma';
 import { AdelantarRespuestas } from '../ajustes/AdelantarRespuestas';
+import { useLineaSoporte } from '../../services/lineaSoporte';
 
-const TELEFONO_LALAN = '8092299444';
 const CLAVE_CERRADO = 'lalan_aviso_mensajes_cerrado';
 
 function leerCerrado(): string | null {
@@ -20,6 +20,7 @@ export const AvisoMensajes: React.FC = () => {
   const { miPlan } = usePlan();
   const { currentUser } = useAuth();
   const [cerrado, setCerrado] = useState(leerCerrado);
+  const soporte = useLineaSoporte();
 
   if (!miPlan || currentUser?.role !== 'admin' || currentUser?.soporte) return null;
   const nivel = miPlan.nivelMensajes;
@@ -59,7 +60,7 @@ export const AvisoMensajes: React.FC = () => {
             ? 'Si llega al tope, Lalan atenderá con un menú en vez de conversar.'
             : 'Si llega al tope, los chats nuevos pasarán a tu equipo con una nota.'}{' '}
           <a
-            href={`https://wa.me/1${TELEFONO_LALAN}?text=${encodeURIComponent('Hola, quiero subir de plan en Lalan AI')}`}
+            href={soporte.wa('Hola, quiero subir de plan en Lalan.')}
             target="_blank" rel="noreferrer"
             className="font-bold underline underline-offset-2"
             data-medir="Aviso de mensajes: subir de plan"

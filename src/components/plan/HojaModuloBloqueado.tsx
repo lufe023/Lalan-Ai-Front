@@ -1,12 +1,11 @@
 import React, { useEffect, useState } from 'react';
+import { useLineaSoporte } from '../../services/lineaSoporte';
 import { createPortal } from 'react-dom';
 import { ArrowUpCircle, Lock, MessageCircle, Play } from 'lucide-react';
 import { IOSModal } from '../ui/IOSModal';
 import { cargarEjemplos, type Ejemplo } from '../../landing/ejemplos';
 import type { CatalogoModulos, ClaveModulo } from '../../types/plataforma';
 
-const WHATSAPP_LALAN = '18092299444';
-const wa = (texto: string) => `https://wa.me/${WHATSAPP_LALAN}?text=${encodeURIComponent(texto)}`;
 
 /** Los ejemplos se piden una sola vez (son los mismos de la página de planes) */
 let ejemplosCargando: Promise<Record<string, Ejemplo[]>> | null = null;
@@ -34,6 +33,7 @@ export const HojaModuloBloqueado: React.FC<{
 }> = ({ modulo, catalogo, incluido, planActual, tiene, soporte = false, onClose }) => {
   const [ejemplos, setEjemplos] = useState<Record<string, Ejemplo[]>>({});
   const [cual, setCual] = useState(0);
+  const { wa } = useLineaSoporte();
   useEffect(() => { if (modulo) void ejemplosDe().then(setEjemplos).catch(() => undefined); setCual(0); }, [modulo]);
 
   const m = catalogo?.modulos.find((x) => x.id === modulo) ?? null;
