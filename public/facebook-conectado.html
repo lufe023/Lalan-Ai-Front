@@ -30,8 +30,17 @@ p{color:var(--tinta2);max-width:32ch;margin:8px auto}a{color:var(--rosa);font-we
       return;
     }
   } catch (e) { /* la ventana de origen ya no está: se vuelve por la URL */ }
+  // ¿Es la vuelta de Conectar WhatsApp? Lo dice el state (firmado; aquí solo se lee).
+  // Va por wa_code: la app lo termina aunque esta hoja no tenga la sesión de Lalan,
+  // que es lo que pasa en la app instalada del iPhone (Meta se abre en una hoja aparte).
+  var pre = 'fb';
+  try {
+    var cuerpo = (datos.state.split('.')[0] || '').replace(/-/g, '+').replace(/_/g, '/');
+    if (JSON.parse(atob(cuerpo)).c === 'whatsapp') pre = 'wa';
+  } catch (e) { /* sin state legible: sigue como Facebook */ }
+  if (pre === 'wa') document.getElementById('texto').textContent = 'Un momento, estamos conectando tu WhatsApp.';
   var vuelta = new URLSearchParams();
-  if (datos.code) { vuelta.set('fb_code', datos.code); vuelta.set('fb_state', datos.state); }
+  if (datos.code) { vuelta.set(pre + '_code', datos.code); vuelta.set(pre + '_state', datos.state); }
   else vuelta.set('fb_error', datos.error || 'cancelado');
   location.replace('/app/?' + vuelta.toString());
 })();

@@ -55,6 +55,7 @@ import { GuiaEnCurso } from './components/guias/GuiaEnCurso';
 import { Bienvenida } from './components/bienvenida/Bienvenida';
 import { AvisoBienvenida } from './components/bienvenida/AvisoBienvenida';
 import { RetornoInstagram } from './components/canales/RetornoInstagram';
+import { VueltaWhatsapp } from './components/canales/VueltaWhatsapp';
 import { useUsoApp } from './hooks/useUsoApp';
 import { CalorApp } from './components/plataforma/CalorApp';
 import { GrabadorRuta } from './components/guias/GrabadorRuta';
@@ -186,6 +187,8 @@ const MainAppContent: React.FC = () => {
 
       {/* ── Offline & PWA helpers ──────────────────────── */}
       <OfflineIndicator />
+      {/* La vuelta de Meta al conectar WhatsApp: también sin sesión (la hoja de Meta del iPhone no la tiene) */}
+      <VueltaWhatsapp />
       <PWAInstallBanner />
       <PWAUpdateNotification />
 
