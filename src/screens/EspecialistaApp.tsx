@@ -3,7 +3,7 @@ import { EVENTO_IR } from '../services/avisos';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   CalendarDays, Scissors, UserRound, Loader2, ChevronDown, AlertTriangle, Heart, History, StickyNote,
-  Play, CheckCircle2, CalendarClock, XCircle, Megaphone, Check, LogOut, ShieldCheck, RefreshCw, Zap, X, MessageCircle, ShieldAlert, Wallet,
+  Play, CheckCircle2, CalendarClock, XCircle, Megaphone, Check, LogOut, ShieldCheck, RefreshCw, Zap, X, MessageCircle, ShieldAlert, Wallet, Car,
 } from 'lucide-react';
 import { quickAuth } from '../services/quickAuth';
 import { IOSHeader } from '../components/ui/IOSHeader';
@@ -15,6 +15,7 @@ import { useConfirmar } from '../components/ui/ModalConfirmar';
 import { useAuth } from '../context/AuthContext';
 import { useApp } from '../context/AppContext';
 import { DomicilioCita } from '../components/agenda/DomicilioCita';
+import { RutaDelDia } from '../components/agenda/RutaDelDia';
 import { miAgendaApi, misChatsApi, type EstadoCita, type FichaClienta, type MiChat, type MiChatResumen, type MiCita, type MiPerfil } from '../services/especialistas';
 import { ChatDeEspecialista } from '../components/especialista/ChatDeEspecialista';
 import { MisPagos } from '../components/especialista/MisPagos';
@@ -258,6 +259,8 @@ const ListaDeCitas: React.FC<{
 }> = ({ citas, perfil, onCambio, onRecargar, showToast, onEscribir }) => {
   const [abierta, setAbierta] = useState<string | null>(null);
   const [verCanceladas, setVerCanceladas] = useState(false);
+  /** A domicilio: el día y la sede de la ruta que está mirando */
+  const [ruta, setRuta] = useState<{ fecha: string; sede: string } | null>(null);
   const visibles = citas.filter(c => verCanceladas || c.estado !== 'cancelled');
   const canceladas = citas.length - citas.filter(c => c.estado !== 'cancelled').length;
   const dias = useMemo(() => {
@@ -291,9 +294,23 @@ const ListaDeCitas: React.FC<{
         const titulo = k === hoy ? 'Hoy' : k === manana ? 'Mañana' : d.fecha.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
         return (
           <section key={k} className="space-y-1.5">
-            <h2 className="text-[0.75rem] font-bold uppercase tracking-wider text-slate-500 dark:text-neutral-400 first-letter:uppercase">
-              {titulo} · {d.citas.length} cita{d.citas.length === 1 ? '' : 's'}
-            </h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[0.75rem] font-bold uppercase tracking-wider text-slate-500 dark:text-neutral-400 first-letter:uppercase">
+                {titulo} · {d.citas.length} cita{d.citas.length === 1 ? '' : 's'}
+              </h2>
+              {(() => {
+                const aCasa = d.citas.find(c => c.domicilio && c.estado !== 'cancelled');
+                if (!aCasa) return null;
+                const f = d.fecha;
+                const fecha = `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
+                return (
+                  <button type="button" onClick={() => setRuta({ fecha, sede: aCasa.sedeId })}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-700 dark:text-sky-300 text-[0.75rem] font-bold ios-touch cursor-pointer">
+                    <Car className="w-3.5 h-3.5" /> Mi ruta
+                  </button>
+                );
+              })()}
+            </div>
             {d.citas.map(c => (
               <TarjetaCita key={c.id} cita={c} perfil={perfil} abierta={abierta === c.id}
                 onAbrir={() => setAbierta(abierta === c.id ? null : c.id)} onCambio={onCambio} onRecargar={onRecargar} showToast={showToast} onEscribir={onEscribir} />
@@ -305,6 +322,11 @@ const ListaDeCitas: React.FC<{
         <button type="button" onClick={() => setVerCanceladas(v => !v)} className="w-full text-center text-[0.75rem] text-slate-400 hover:text-[var(--primary)] py-2 cursor-pointer">
           {verCanceladas ? 'Esconder las canceladas' : `Ver ${canceladas} cancelada${canceladas === 1 ? '' : 's'}`}
         </button>
+      )}
+      {ruta && (
+        <RutaDelDia abierta onCerrar={() => setRuta(null)} fecha={ruta.fecha} propia
+          cargar={(f) => miAgendaApi.ruta(f, ruta.sede)}
+          ponerCamino={async (id, m) => { await miAgendaApi.camino(id, m); await onRecargar(); }} />
       )}
     </div>
   );

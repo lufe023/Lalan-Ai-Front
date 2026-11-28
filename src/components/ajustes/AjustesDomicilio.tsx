@@ -13,6 +13,7 @@ const COBROS: { id: CobroTraslado; titulo: string; texto: string }[] = [
 ];
 const MINUTOS = [15, 20, 30, 45, 60];
 const REDONDEOS = [1, 5, 10, 50, 100];
+const HOLGURAS = [0, 10, 15, 20, 30];
 const KM_EJEMPLO = [3, 8, 15];
 
 const CHIP = 'px-3 py-1.5 rounded-xl text-[0.75rem] font-bold tabular-nums transition ios-touch cursor-pointer';
@@ -228,6 +229,33 @@ export const AjustesDomicilio: React.FC<{
               ))}
             </div>
             <p className={`${nota} mt-1`}>La ida y la vuelta bloquean a la especialista en la agenda (no a una silla). Con la ubicación de la clienta, el tiempo sale de la distancia.</p>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 space-y-2.5">
+            <div>
+              <p className="text-[0.75rem] font-bold text-slate-800 dark:text-neutral-100">Tu día: lo decides tú</p>
+              <p className={nota}>Lalan mide el camino de una casa a la siguiente. Si una cita no da el tiempo o pasa tus topes, no la agenda: te la pasa a ti con el dato.</p>
+            </div>
+            <div>
+              <span className={etiqueta}>Holgura entre una casa y la otra</span>
+              <div className="flex flex-wrap gap-1.5">
+                {HOLGURAS.map(n => (
+                  <button key={n} type="button" onClick={() => cambiar({ colchonMin: n })} className={chip(c.colchonMin === n)}>{n ? `${n} min` : 'Sin holgura'}</button>
+                ))}
+              </div>
+              <p className={`${nota} mt-1`}>Para tapones, parqueo y subir al apartamento: la cuenta no ve el tráfico.</p>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block">
+                <span className={etiqueta}>Visitas al día (máximo)</span>
+                <CampoNumero valor={c.maxVisitasDia} onCambio={n => cambiar({ maxVisitasDia: n && n > 0 ? Math.round(n) : null })} conMiles={false} decimales={0} className={campo} placeholder="Sin tope" aria-label="Máximo de visitas al día por especialista" />
+              </label>
+              <label className="block">
+                <span className={etiqueta}>Km al día (máximo)</span>
+                <CampoNumero valor={c.maxKmDia} onCambio={n => cambiar({ maxKmDia: n && n > 0 ? Math.round(n) : null })} conMiles={false} decimales={0} className={campo} placeholder="Sin tope" aria-label="Máximo de km al día por especialista" />
+              </label>
+            </div>
+            <p className={nota}>Por especialista. Vacío = sin tope.</p>
           </div>
 
           {c.cobro !== 'gratis' && (

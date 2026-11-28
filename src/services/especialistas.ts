@@ -1,6 +1,6 @@
 import { api, subirArchivo } from './api';
 import type { AvisoAlergia, PreguntaAlergia } from './saberProductos';
-import type { DomicilioDeCita, EstimacionTraslado } from '../types';
+import type { DomicilioDeCita, EstimacionTraslado, RutasDelDia } from '../types';
 
 /** Los interruptores que la administración le enciende o apaga a cada especialista */
 export type ClavePermiso =
@@ -105,6 +105,10 @@ export const miAgendaApi = {
   /** A domicilio: su GPS en la puerta, la dirección o el monto */
   traslado: (citaId: string, dto: { direccion?: string; referencia?: string; lat?: number; lng?: number; precio?: number }) =>
     api.post<EstimacionTraslado & { domicilio: DomicilioDeCita | null }>(`/especialista/citas/${citaId}/traslado`, dto),
+  /** A domicilio: su ruta del día (orden, camino entre casas, hora de salir, km) */
+  ruta: (fecha: string, sede?: string | null) => api.get<RutasDelDia>(`/especialista/ruta?fecha=${fecha}${sede ? `&sede=${encodeURIComponent(sede)}` : ''}`),
+  /** El camino hasta una de sus visitas puesto a mano (null = la cuenta) */
+  camino: (citaId: string, minutos: number | null) => api.post<{ id: string; llegadaManualMin: number | null }>(`/especialista/citas/${citaId}/camino`, { minutos }),
 };
 
 // ── Los chats de la especialista con sus clientas ────────────────

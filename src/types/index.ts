@@ -359,6 +359,53 @@ export interface ConfigDomicilio {
   kmPorHora: number;
   /** De dónde sale la especialista (null = el pin de la sede) */
   salida: { lat: number; lng: number } | null;
+  /** Holgura entre una casa y la siguiente, en minutos */
+  colchonMin: number;
+  /** Topes de la dueña por especialista al día (null = sin tope) */
+  maxVisitasDia: number | null;
+  maxKmDia: number | null;
+}
+
+/** Una casa de la ruta del día (una o varias citas seguidas de la misma clienta) */
+export interface ParadaRuta {
+  citaIds: string[];
+  nombre: string;
+  clientId: string | null;
+  telefono: string | null;
+  servicios: string[];
+  direccion: string | null;
+  punto: { lat: number; lng: number } | null;
+  inicio: string;
+  fin: string;
+  km: number | null;
+  minutosCamino: number;
+  caminoManual: boolean;
+  salirA: string;
+  faltanMin: number;
+}
+
+/** La ruta de una especialista ese día */
+export interface RutaEspecialista {
+  staffId: string | null;
+  especialista: string;
+  paradas: ParadaRuta[];
+  salirA: string | null;
+  vuelta: { km: number | null; minutos: number; llegaA: string } | null;
+  kmTotal: number;
+  tramosSinUbicacion: number;
+  minutosManejo: number;
+  visitas: number;
+  avisos: string[];
+  mapa: string | null;
+}
+
+export interface RutasDelDia {
+  fecha: string;
+  sede: string;
+  colchonMin: number;
+  maxVisitasDia: number | null;
+  maxKmDia: number | null;
+  rutas: RutaEspecialista[];
 }
 
 export type ComoSeCalculoTraslado = 'distancia' | 'zona' | 'fijo' | 'gratis' | 'sin_datos' | 'manual';
