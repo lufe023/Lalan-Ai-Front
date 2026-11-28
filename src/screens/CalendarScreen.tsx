@@ -1312,6 +1312,12 @@ export const CalendarScreen: React.FC = () => {
       {aDomicilio && (
         <RutaDelDia abierta={verRuta} onCerrar={() => setVerRuta(false)} fecha={currentDateStr}
           cargar={(f) => domicilioApi.ruta(f)} ponerCamino={domicilioApi.camino}
+          imprevistos={{
+            // La agenda se refresca sola: el servidor avisa por el socket
+            voyTarde: domicilioApi.voyTarde, avisar: domicilioApi.avisar, agregarServicio: domicilioApi.agregarServicio,
+            servicios: services.map(s => ({ id: s.id, nombre: s.name, minutos: s.durationMinutes })),
+          }}
+          cercanas={{ cargar: (f) => domicilioApi.cercanas(f), escribir: domicilioApi.escribirACercana }}
           onAbrirClienta={(id) => { setVerRuta(false); abrirFichaDeClienta(id, 'calendar', navigateTo); }}
           onAjustes={() => { setVerRuta(false); pedirSeccionAjustes('salon'); navigateTo('settings'); }} />
       )}

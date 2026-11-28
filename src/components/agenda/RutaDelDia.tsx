@@ -1,9 +1,22 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, Car, Check, ChevronLeft, ChevronRight, Clock, Home, Loader2, MapPin, Navigation, Pencil, Route, User } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AlertTriangle, Car, Check, ChevronLeft, ChevronRight, Clock, Home, Loader2, MapPin, MessageCircle, Navigation, Pencil, Plus, Route, Send, Timer, User, Users } from 'lucide-react';
 import { IOSModal } from '../ui/IOSModal';
 import { CampoNumero } from '../ui/CampoNumero';
 import { duracionCorta, enlaceComoLlegar } from '../../services/domicilio';
-import type { ParadaRuta, RutaEspecialista, RutasDelDia } from '../../types';
+import type { CercanasDelDia, ClientaCercana, ComoLeLlega, ImprevistoRuta, ParadaRuta, RutaEspecialista, RutasDelDia, ServicioAgregado } from '../../types';
+
+/** Lo que pasa en la calle: va tarde, la clienta pide otro servicio, y el aviso que manda Lalan */
+export interface AccionesImprevisto {
+  voyTarde: (citaId: string, minutos: number) => Promise<ImprevistoRuta>;
+  agregarServicio: (citaId: string, serviceId: string) => Promise<ServicioAgregado>;
+  avisar: (citaId: string, texto: string) => Promise<unknown>;
+  /** Los servicios que se pueden agregar (la especialista: los suyos) */
+  servicios: { id: string; nombre: string; minutos: number }[];
+  /** false = sin «Voy tarde» (la especialista sin ese permiso) */
+  puedeTarde?: boolean;
+}
+
+const TARDE_MIN = [10, 20, 30, 45, 60];
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString('es-DO', { hour: 'numeric', minute: '2-digit' });
 const otroDia = (fecha: string, dias: number) => {
@@ -32,7 +45,11 @@ export const RutaDelDia: React.FC<{
   onAjustes?: () => void;
   /** La especialista mira solo la suya */
   propia?: boolean;
-}> = ({ abierta, onCerrar, fecha: inicial, cargar, ponerCamino, onAbrirClienta, onAjustes, propia = false }) => {
+  /** «Voy tarde» y «Agregar servicio» en cada casa */
+  imprevistos?: AccionesImprevisto;
+  /** La dueña: clientas que viven cerca de la ruta y no tienen cita */
+  cercanas?: { cargar: (fecha: string) => Promise<CercanasDelDia>; escribir: (clientId: string, texto: string) => Promise<unknown> };
+}> = ({ abierta, onCerrar, fecha: inicial, cargar, ponerCamino, onAbrirClienta, onAjustes, propia = false, imprevistos, cercanas }) => {
   const [fecha, setFecha] = useState(inicial);
   const [datos, setDatos] = useState<RutasDelDia | null>(null);
   const [cargando, setCargando] = useState(false);
@@ -78,8 +95,10 @@ export const RutaDelDia: React.FC<{
         )}
         {datos?.rutas.map(r => (
           <TarjetaRuta key={r.staffId ?? 'sin'} ruta={r} propia={propia} onAbrirClienta={onAbrirClienta}
-            ponerCamino={async (id, m) => { await ponerCamino(id, m); await leer(); }} />
+            ponerCamino={async (id, m) => { await ponerCamino(id, m); await leer(); }}
+            imprevistos={imprevistos} onCambio={leer} />
         ))}
+        {cercanas && datos?.rutas.length ? <Cercanas fecha={fecha} acciones={cercanas} onAbrirClienta={onAbrirClienta} /> : null}
         {datos?.rutas.length ? (
           <p className="text-[0.6875rem] text-slate-400 text-center leading-snug">
             Km y minutos aproximados, sin tráfico: la línea recta por 1.4. Si un tramo tarda más (un tapón), toca sus minutos y ponlos a mano.
@@ -90,10 +109,12 @@ export const RutaDelDia: React.FC<{
   );
 };
 
-function TarjetaRuta({ ruta, propia, ponerCamino, onAbrirClienta }: {
+function TarjetaRuta({ ruta, propia, ponerCamino, onAbrirClienta, imprevistos, onCambio }: {
   ruta: RutaEspecialista; propia: boolean;
   ponerCamino: (citaId: string, minutos: number | null) => Promise<void>;
   onAbrirClienta?: (clientId: string) => void;
+  imprevistos?: AccionesImprevisto;
+  onCambio: () => Promise<void>;
 }) {
   const malo = ruta.avisos.length > 0;
   return (
@@ -136,7 +157,7 @@ function TarjetaRuta({ ruta, propia, ponerCamino, onAbrirClienta }: {
 
       <ol className="border-t border-slate-100 dark:border-neutral-800">
         {ruta.paradas.map((p, i) => (
-          <Parada key={p.citaIds[0]} p={p} i={i} ponerCamino={ponerCamino} onAbrirClienta={onAbrirClienta} />
+          <Parada key={p.citaIds[0]} p={p} i={i} ponerCamino={ponerCamino} onAbrirClienta={onAbrirClienta} imprevistos={imprevistos} onCambio={onCambio} />
         ))}
         {ruta.vuelta && (
           <li className="flex items-center gap-2 px-4 py-3 text-[0.75rem] text-slate-500 dark:text-neutral-400 border-t border-slate-100 dark:border-neutral-800">
@@ -148,10 +169,12 @@ function TarjetaRuta({ ruta, propia, ponerCamino, onAbrirClienta }: {
   );
 }
 
-function Parada({ p, i, ponerCamino, onAbrirClienta }: {
+function Parada({ p, i, ponerCamino, onAbrirClienta, imprevistos, onCambio }: {
   p: ParadaRuta; i: number;
   ponerCamino: (citaId: string, minutos: number | null) => Promise<void>;
   onAbrirClienta?: (clientId: string) => void;
+  imprevistos?: AccionesImprevisto;
+  onCambio: () => Promise<void>;
 }) {
   const [editando, setEditando] = useState(false);
   const [min, setMin] = useState<number | null>(p.minutosCamino);
@@ -205,6 +228,193 @@ function Parada({ p, i, ponerCamino, onAbrirClienta }: {
             className="p-2 rounded-xl bg-sky-500/10 text-sky-700 dark:text-sky-300 ios-touch shrink-0"><Navigation className="w-4 h-4" /></a>
         )}
       </div>
+      {imprevistos && new Date(p.fin).getTime() > Date.now() && (
+        <Imprevistos p={p} acciones={imprevistos} onCambio={onCambio} onAbrirClienta={onAbrirClienta} />
+      )}
     </li>
+  );
+}
+
+/** «Voy tarde» y «Agregar servicio» de una casa, con a quién atrasa y el aviso listo */
+function Imprevistos({ p, acciones, onCambio, onAbrirClienta }: {
+  p: ParadaRuta; acciones: AccionesImprevisto; onCambio: () => Promise<void>; onAbrirClienta?: (clientId: string) => void;
+}) {
+  const [modo, setModo] = useState<null | 'tarde' | 'servicio'>(null);
+  const [servicio, setServicio] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState('');
+  const [resultado, setResultado] = useState<{ imp: ImprevistoRuta; agregado?: string } | null>(null);
+  const citaId = p.citaIds[0];
+  const hacer = async (fn: () => Promise<{ imp: ImprevistoRuta; agregado?: string }>) => {
+    setOcupado(true);
+    setError('');
+    try { setResultado(await fn()); setModo(null); } catch (e: any) { setError(e?.message ?? 'No se pudo.'); } finally { setOcupado(false); }
+  };
+  const boton = (activo: boolean) => `flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[0.75rem] font-bold ios-touch cursor-pointer ${activo ? 'bg-amber-500 text-white' : 'bg-amber-500/10 text-amber-800 dark:text-amber-300'}`;
+  return (
+    <div className="px-4 pb-3 space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {acciones.puedeTarde !== false && (
+          <button type="button" onClick={() => setModo(m => m === 'tarde' ? null : 'tarde')} className={boton(modo === 'tarde')}><Timer className="w-3.5 h-3.5" /> Voy tarde</button>
+        )}
+        {acciones.servicios.length > 0 && (
+          <button type="button" onClick={() => setModo(m => m === 'servicio' ? null : 'servicio')} className={boton(modo === 'servicio')}><Plus className="w-3.5 h-3.5" /> Agregar servicio</button>
+        )}
+      </div>
+      {modo === 'tarde' && (
+        <div className="p-3 rounded-2xl bg-amber-500/5 border border-amber-500/20 space-y-2">
+          <p className="text-[0.75rem] font-semibold text-slate-700 dark:text-neutral-200">¿Cuánto tarde llega donde {p.nombre}?</p>
+          <div className="flex flex-wrap gap-1.5">
+            {TARDE_MIN.map(m => (
+              <button key={m} type="button" disabled={ocupado} onClick={() => void hacer(async () => ({ imp: await acciones.voyTarde(citaId, m) }))}
+                className="px-3 py-1.5 rounded-xl bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 text-[0.75rem] font-bold tabular-nums cursor-pointer disabled:opacity-60">
+                {m} min
+              </button>
+            ))}
+            {ocupado && <Loader2 className="w-4 h-4 animate-spin text-slate-400 self-center" />}
+          </div>
+        </div>
+      )}
+      {modo === 'servicio' && (
+        <form className="p-3 rounded-2xl bg-amber-500/5 border border-amber-500/20 space-y-2"
+          onSubmit={e => {
+            e.preventDefault();
+            if (!servicio) return;
+            void hacer(async () => {
+              const r = await acciones.agregarServicio(citaId, servicio);
+              await onCambio();
+              return { imp: r.imprevisto, agregado: `${r.cita.servicio} agregado a las ${hora(r.cita.inicio)} (${r.cita.minutos} min). Se cobra en Caja con la visita.` };
+            });
+          }}>
+          <label className="block text-[0.75rem] font-semibold text-slate-700 dark:text-neutral-200" htmlFor={`serv-${citaId}`}>¿Qué más quiere {p.nombre}?</label>
+          <div className="flex gap-2">
+            <select id={`serv-${citaId}`} value={servicio} onChange={e => setServicio(e.target.value)}
+              className="flex-1 min-w-0 px-2 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 text-[0.8125rem] text-slate-900 dark:text-white">
+              <option value="">Elige el servicio</option>
+              {acciones.servicios.map(s => <option key={s.id} value={s.id}>{s.nombre} · {s.minutos} min</option>)}
+            </select>
+            <button type="submit" disabled={!servicio || ocupado} className="px-3 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[0.75rem] font-bold cursor-pointer disabled:opacity-60">
+              {ocupado ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Agregar'}
+            </button>
+          </div>
+          <p className="text-[0.6875rem] text-slate-500 dark:text-neutral-400">Va pegado a su visita, sin otro traslado. Te digo a quién atrasa.</p>
+        </form>
+      )}
+      {error && <p className="text-[0.75rem] font-semibold text-rose-700 dark:text-rose-300" role="alert">{error}</p>}
+      {resultado && (
+        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-neutral-800/60 space-y-2">
+          {resultado.agregado && <p className="flex gap-1.5 text-[0.75rem] font-semibold text-emerald-700 dark:text-emerald-300"><Check className="w-3.5 h-3.5 shrink-0 mt-0.5" />{resultado.agregado}</p>}
+          <p className="text-[0.8125rem] font-bold text-slate-900 dark:text-white">{resultado.imp.titulo}</p>
+          {resultado.imp.nota && <p className="text-[0.75rem] text-slate-600 dark:text-neutral-300">{resultado.imp.nota}</p>}
+          {resultado.imp.afectadas.map(a => (
+            <div key={a.citaId} className="p-2.5 rounded-xl bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 space-y-1.5">
+              <p className="text-[0.8125rem] text-slate-800 dark:text-neutral-100">
+                {a.clientId && onAbrirClienta
+                  ? <button type="button" onClick={() => onAbrirClienta(a.clientId!)} className="font-bold text-[var(--primary)] cursor-pointer">{a.nombre}</button>
+                  : <b>{a.nombre}</b>}
+                {' '}· su cita {hora(a.inicio)}, llega ~<b>{hora(a.llegaA)}</b> <span className="text-rose-600 dark:text-rose-300 font-semibold">({a.retrasoMin} min tarde)</span>
+              </p>
+              <p className="text-[0.75rem] italic text-slate-600 dark:text-neutral-300">«{a.texto}»</p>
+              <Envio como={a} onLalan={() => acciones.avisar(a.citaId, a.texto)} />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Mandar el mensaje: Lalan (gratis en las 24 h) o desde el WhatsApp de quien lo toca. Se elige cada vez */
+function Envio({ como, onLalan }: { como: ComoLeLlega; onLalan: () => Promise<unknown> }) {
+  const [estado, setEstado] = useState<'listo' | 'enviando' | 'enviado'>('listo');
+  const [error, setError] = useState('');
+  if (estado === 'enviado') return <p className="flex items-center gap-1 text-[0.75rem] font-bold text-emerald-700 dark:text-emerald-300"><Check className="w-3.5 h-3.5" /> Lalan se lo mandó</p>;
+  return (
+    <div className="space-y-1">
+      <div className="flex flex-wrap gap-1.5">
+        {como.lalan && (
+          <button type="button" disabled={estado === 'enviando'} className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[0.75rem] font-bold cursor-pointer disabled:opacity-60"
+            onClick={async () => {
+              setEstado('enviando');
+              setError('');
+              try { await onLalan(); setEstado('enviado'); } catch (e: any) { setError(e?.message ?? 'No salió.'); setEstado('listo'); }
+            }}>
+            {estado === 'enviando' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />} Que Lalan le avise (gratis)
+          </button>
+        )}
+        {como.enlace && (
+          <a href={como.enlace} target="_blank" rel="noreferrer" className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-[0.75rem] font-bold ios-touch">
+            <MessageCircle className="w-3.5 h-3.5" /> Desde mi WhatsApp
+          </a>
+        )}
+      </div>
+      {!como.lalan && como.porque && <p className="text-[0.6875rem] text-slate-500 dark:text-neutral-400">{como.porque}</p>}
+      {error && <p className="text-[0.6875rem] font-semibold text-rose-700 dark:text-rose-300" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+const haceCuanto = (iso: string) => {
+  const dias = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 86_400_000));
+  if (dias < 14) return `hace ${dias} días`;
+  if (dias < 60) return `hace ${Math.round(dias / 7)} semanas`;
+  return `hace ${Math.round(dias / 30)} meses`;
+};
+
+/** Ya que va para allá: clientas que viven cerca y no han agendado, con el hueco y el mensaje listo */
+function Cercanas({ fecha, acciones, onAbrirClienta }: {
+  fecha: string;
+  acciones: { cargar: (fecha: string) => Promise<CercanasDelDia>; escribir: (clientId: string, texto: string) => Promise<unknown> };
+  onAbrirClienta?: (clientId: string) => void;
+}) {
+  const [datos, setDatos] = useState<CercanasDelDia | null>(null);
+  const [error, setError] = useState('');
+  // Quien la usa pasa las acciones en línea: con la referencia no se vuelve a buscar en cada pintada
+  const ref = useRef(acciones);
+  ref.current = acciones;
+  useEffect(() => {
+    let vivo = true;
+    setDatos(null);
+    setError('');
+    ref.current.cargar(fecha).then(d => { if (vivo) setDatos(d); }).catch((e: any) => { if (vivo) setError(e?.message ?? 'No pude buscar clientas cerca.'); });
+    return () => { vivo = false; };
+  }, [fecha]);
+  if (error) return <p className="text-[0.75rem] text-rose-700 dark:text-rose-300" role="alert">{error}</p>;
+  if (!datos) return null;
+  return (
+    <section className="rounded-3xl border border-violet-500/20 bg-violet-500/5 p-4 space-y-3">
+      <div>
+        <p className="flex items-center gap-1.5 text-[0.875rem] font-bold text-slate-900 dark:text-white"><Users className="w-4 h-4 text-violet-600" /> Clientas cerca de la ruta</p>
+        <p className="text-[0.75rem] text-slate-500 dark:text-neutral-400">
+          {datos.clientas.length
+            ? `Viven a menos de ${datos.radioKm} km de una visita y no tienen cita. Primero las que ya les toca.`
+            : `Nadie con dirección guardada vive a menos de ${datos.radioKm} km de estas visitas sin tener cita.`}
+        </p>
+      </div>
+      {datos.clientas.map(c => <TarjetaCercana key={c.clientId} c={c} escribir={acciones.escribir} onAbrirClienta={onAbrirClienta} />)}
+    </section>
+  );
+}
+
+function TarjetaCercana({ c, escribir, onAbrirClienta }: { c: ClientaCercana; escribir: (clientId: string, texto: string) => Promise<unknown>; onAbrirClienta?: (clientId: string) => void }) {
+  return (
+    <div className="p-3 rounded-2xl bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 space-y-1.5">
+      <div className="flex items-start justify-between gap-2">
+        {onAbrirClienta
+          ? <button type="button" onClick={() => onAbrirClienta(c.clientId)} className="text-[0.875rem] font-bold text-[var(--primary)] text-left cursor-pointer">{c.nombre}</button>
+          : <p className="text-[0.875rem] font-bold text-slate-900 dark:text-white">{c.nombre}</p>}
+        {c.leToca && <span className="shrink-0 px-2 py-0.5 rounded-full bg-violet-600 text-white text-[0.6875rem] font-bold">Le toca</span>}
+      </div>
+      <p className="text-[0.75rem] text-slate-600 dark:text-neutral-300">
+        A ~{c.km} km de {c.cercaDe.nombre} ({c.cercaDe.especialista})
+        {c.ultimaVisita ? ` · vino ${haceCuanto(c.ultimaVisita)}` : ' · todavía no ha venido'}
+        {c.cadaCuantosDias ? ` · viene cada ${c.cadaCuantosDias} días` : ''}
+      </p>
+      <p className="flex items-center gap-1 text-[0.75rem] font-semibold text-slate-800 dark:text-neutral-100">
+        <Clock className="w-3.5 h-3.5 text-violet-600" /> Hueco a las {hora(c.hueco.inicio)} ({duracionCorta(c.hueco.minutos)}, {c.hueco.cuando === 'antes' ? 'antes' : 'después'} de esa visita)
+      </p>
+      <p className="text-[0.75rem] italic text-slate-600 dark:text-neutral-300">«{c.texto}»</p>
+      <Envio como={c} onLalan={() => escribir(c.clientId, c.texto)} />
+    </div>
   );
 }

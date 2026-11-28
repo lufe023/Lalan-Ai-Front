@@ -326,7 +326,13 @@ const ListaDeCitas: React.FC<{
       {ruta && (
         <RutaDelDia abierta onCerrar={() => setRuta(null)} fecha={ruta.fecha} propia
           cargar={(f) => miAgendaApi.ruta(f, ruta.sede)}
-          ponerCamino={async (id, m) => { await miAgendaApi.camino(id, m); await onRecargar(); }} />
+          ponerCamino={async (id, m) => { await miAgendaApi.camino(id, m); await onRecargar(); }}
+          imprevistos={perfil.permisos.avisarRetraso || perfil.permisos.agregarServicioEnCasa ? {
+            voyTarde: miAgendaApi.voyTarde, avisar: miAgendaApi.avisar,
+            agregarServicio: async (id, serv) => { const r = await miAgendaApi.agregarServicio(id, serv); await onRecargar(); return r; },
+            servicios: perfil.permisos.agregarServicioEnCasa ? perfil.servicios.map(s => ({ id: s.id, nombre: s.nombre, minutos: s.minutos })) : [],
+            puedeTarde: perfil.permisos.avisarRetraso,
+          } : undefined} />
       )}
     </div>
   );
