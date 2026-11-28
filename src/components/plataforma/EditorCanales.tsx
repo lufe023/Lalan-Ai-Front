@@ -103,6 +103,25 @@ export const EditorCanales: React.FC<{ negocioId: string; alGuardar?: () => void
     } finally { setGuardando(false); }
   };
 
+  /**
+   * La dueña ya compartió su WhatsApp con Lalan en Meta, pero Lalan no lo
+   * guardó (Ana nail's, 28 nov 2026: la hoja de Meta del iPhone perdió el
+   * código). Se trae con el usuario del sistema de Lalan: suscribe y, en
+   * coexistencia, pide contactos e historial. No registra ni pide plantillas.
+   */
+  const traerCompartido = async (c: CanalFila) => {
+    setGuardando(true);
+    try {
+      const r = await api.post<{ numero: string | null; avisos: string[] }>(`/plataforma/negocios/${negocioId}/whatsapp-compartido`, {
+        locationId: c.locationId, wabaId: f.cuentaMeta.trim(), phoneNumberId: f.identificador.trim(), coexistencia: true,
+      });
+      setAbierto(null); await cargar(); alGuardar?.();
+      showToast('WhatsApp traído', r.avisos[0] ?? `${r.numero ?? 'El número'} quedó en ${c.sede}. Lalan está copiando sus contactos y chats.`, r.avisos.length ? 'warning' : 'success');
+    } catch (e) {
+      showToast('No se pudo traer', (e as Error)?.message || 'Revisa los datos.', 'warning');
+    } finally { setGuardando(false); }
+  };
+
   if (!filas) return <div className="flex items-center gap-2 text-[0.8125rem] text-slate-500"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Cargando canales…</div>;
   const variasSedes = new Set(filas.map((x) => x.locationId)).size > 1;
 
@@ -156,6 +175,13 @@ export const EditorCanales: React.FC<{ negocioId: string; alGuardar?: () => void
                   {c.tieneToken && <label className="flex items-center gap-1.5 text-rose-600"><input type="checkbox" checked={f.quitarToken} onChange={(e) => setF({ ...f, quitarToken: e.target.checked, token: '' })} /> Borrar el token</label>}
                   <span className="ml-auto flex gap-2">
                     <button type="button" onClick={() => setAbierto(null)} className="px-3 py-1.5 rounded-lg text-slate-500 cursor-pointer">Cancelar</button>
+                    {c.channel === 'whatsapp' && esSuperAdmin && !c.identificador && (
+                      <button type="button" disabled={guardando || !f.identificador.trim() || !f.cuentaMeta.trim()} onClick={() => void traerCompartido(c)}
+                        title="Ya lo compartió en Meta con la app WhatsApp Business: suscribe, trae contactos y chats. No registra el número ni pide plantillas."
+                        className="px-3 py-1.5 rounded-lg border border-[var(--primary)] text-[var(--primary)] font-bold disabled:opacity-50 cursor-pointer">
+                        Traer ya compartido (app del teléfono)
+                      </button>
+                    )}
                     <button type="button" disabled={guardando} onClick={() => void guardar(c)} className="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-white font-bold disabled:opacity-50 cursor-pointer">
                       {guardando ? 'Guardando…' : 'Guardar'}
                     </button>
