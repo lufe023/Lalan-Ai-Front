@@ -359,6 +359,101 @@ export interface ConfigDomicilio {
   kmPorHora: number;
   /** De dónde sale la especialista (null = el pin de la sede) */
   salida: { lat: number; lng: number } | null;
+  /** Holgura entre una casa y la siguiente, en minutos */
+  colchonMin: number;
+  /** Topes de la dueña por especialista al día (null = sin tope) */
+  maxVisitasDia: number | null;
+  maxKmDia: number | null;
+}
+
+/** Una casa de la ruta del día (una o varias citas seguidas de la misma clienta) */
+export interface ParadaRuta {
+  citaIds: string[];
+  nombre: string;
+  clientId: string | null;
+  telefono: string | null;
+  servicios: string[];
+  direccion: string | null;
+  punto: { lat: number; lng: number } | null;
+  inicio: string;
+  fin: string;
+  km: number | null;
+  minutosCamino: number;
+  caminoManual: boolean;
+  salirA: string;
+  faltanMin: number;
+}
+
+/** La ruta de una especialista ese día */
+export interface RutaEspecialista {
+  staffId: string | null;
+  especialista: string;
+  paradas: ParadaRuta[];
+  salirA: string | null;
+  vuelta: { km: number | null; minutos: number; llegaA: string } | null;
+  kmTotal: number;
+  tramosSinUbicacion: number;
+  minutosManejo: number;
+  visitas: number;
+  avisos: string[];
+  mapa: string | null;
+}
+
+export interface RutasDelDia {
+  fecha: string;
+  sede: string;
+  colchonMin: number;
+  maxVisitasDia: number | null;
+  maxKmDia: number | null;
+  rutas: RutaEspecialista[];
+}
+
+/** Cómo le llega un aviso a la clienta: Lalan gratis (24 h) o desde el WhatsApp de quien lo toca */
+export interface ComoLeLlega {
+  lalan: boolean;
+  porque: string | null;
+  /** wa.me con el texto escrito (la especialista no lo recibe: no ve teléfonos) */
+  enlace: string | null;
+}
+
+/** Una clienta que queda esperando por un atraso */
+export interface AvisoAClienta extends ComoLeLlega {
+  citaId: string;
+  clientId: string | null;
+  nombre: string;
+  inicio: string;
+  llegaA: string;
+  retrasoMin: number;
+  texto: string;
+}
+
+/** Lo que pasó en la calle (va tarde, se alargó una visita) y a quién atrasa */
+export interface ImprevistoRuta {
+  especialista: string;
+  titulo: string;
+  afectadas: AvisoAClienta[];
+  nota: string | null;
+}
+
+/** Una clienta que vive cerca de una casa de la ruta y no tiene cita */
+export interface ClientaCercana extends ComoLeLlega {
+  clientId: string;
+  nombre: string;
+  km: number;
+  cercaDe: { citaId: string; nombre: string; especialista: string; staffId: string | null };
+  hueco: { inicio: string; minutos: number; cuando: 'antes' | 'despues' };
+  ultimaVisita: string | null;
+  cadaCuantosDias: number | null;
+  leToca: boolean;
+  texto: string;
+}
+
+export interface CercanasDelDia { fecha: string; radioKm: number; clientas: ClientaCercana[] }
+
+/** El servicio que se agregó en la casa y a quién atrasa */
+export interface ServicioAgregado {
+  cita: { id: string; servicio: string; inicio: string; minutos: number; precio?: number; moneda?: string };
+  imprevisto: ImprevistoRuta;
 }
 
 export type ComoSeCalculoTraslado = 'distancia' | 'zona' | 'fijo' | 'gratis' | 'sin_datos' | 'manual';

@@ -1,6 +1,6 @@
 import { api } from './api';
 import { miles } from '../utils/dinero';
-import type { ConfigDomicilio, DomicilioDeCita, EstimacionTraslado, TipoSede } from '../types';
+import type { CercanasDelDia, ConfigDomicilio, DomicilioDeCita, EstimacionTraslado, ImprevistoRuta, RutasDelDia, ServicioAgregado, TipoSede } from '../types';
 
 /**
  * Servicios a domicilio: la especialista va a la casa de la clienta.
@@ -18,6 +18,7 @@ export const esADomicilio = (s: { tipo?: TipoSede | string | null } | null | und
 export const DOMICILIO_INICIAL: ConfigDomicilio = {
   cobro: 'distancia', base: 0, porKm: 0, minimo: 0, maxKm: null, redondeo: 1, fijo: 0,
   zonas: [], minutosTraslado: 30, kmPorHora: 25, salida: null,
+  colchonMin: 15, maxVisitasDia: null, maxKmDia: null,
 };
 
 /** Mismo factor que el servidor: en ciudad se anda ~1,4 veces la línea recta */
@@ -92,4 +93,25 @@ export const domicilioApi = {
   /** Poner o corregir la dirección, el GPS de la puerta o el monto final de una cita (todo su bloque) */
   guardarEnCita: (id: string, dto: { direccion?: string; referencia?: string; lat?: number; lng?: number; precio?: number }) =>
     api.post<EstimacionTraslado & { domicilio: DomicilioDeCita | null }>(`/appointments/${id}/traslado`, dto),
+  /** La ruta del día de la sede a domicilio, por especialista */
+  ruta: (fecha: string, sede?: string | null) =>
+    api.get<RutasDelDia>(`/appointments/ruta/dia?fecha=${fecha}${sede ? `&sede=${encodeURIComponent(sede)}` : ''}`),
+  /** El camino hasta una casa puesto a mano (null = volver a la cuenta) */
+  camino: (id: string, minutos: number | null) => api.post<{ id: string; llegadaManualMin: number | null }>(`/appointments/${id}/camino`, { minutos }),
+  /** La especialista va tarde a esa casa: a quién atrasa, con el mensaje para cada una */
+  voyTarde: (id: string, minutos: number) => api.post<ImprevistoRuta>(`/appointments/${id}/voy-tarde`, { minutos }),
+  /** La clienta pidió otro servicio ya en la casa */
+  agregarServicio: (id: string, serviceId: string) => api.post<ServicioAgregado>(`/appointments/${id}/agregar-servicio`, { serviceId }),
+  /** Lalan le avisa a la clienta de esa cita desde el número del salón (24 h) */
+  avisar: (id: string, texto: string) => api.post<{ ok: true }>(`/appointments/${id}/avisar`, { texto }),
+  /** Clientas que viven cerca de la ruta y no tienen cita */
+  cercanas: (fecha: string, sede?: string | null) =>
+    api.get<CercanasDelDia>(`/appointments/ruta/cercanas?fecha=${fecha}${sede ? `&sede=${encodeURIComponent(sede)}` : ''}`),
+  escribirACercana: (clientId: string, texto: string) => api.post<{ ok: true }>(`/appointments/ruta/cercanas/${clientId}/escribir`, { texto }),
 };
+
+/** «1 h 25 min» */
+export function duracionCorta(min: number): string {
+  const h = Math.floor(min / 60), m = Math.round(min % 60);
+  return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`;
+}

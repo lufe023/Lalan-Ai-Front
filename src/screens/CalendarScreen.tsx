@@ -39,6 +39,9 @@ import { ConfirmarCita, sinEspecialista } from '../components/agenda/ConfirmarCi
 import { AdelantoCita } from '../components/agenda/AdelantoCita';
 import { DomicilioCita } from '../components/agenda/DomicilioCita';
 import { DireccionNuevaCita, type DireccionElegida } from '../components/agenda/DireccionNuevaCita';
+import { RutaDelDia } from '../components/agenda/RutaDelDia';
+import { pedirSeccionAjustes } from '../components/ajustes/MenuAjustes';
+import { domicilioApi } from '../services/domicilio';
 import { AvisosAlergiaCita } from '../components/agenda/AvisosAlergia';
 import { RecordatorioCita, RecordatoriosAMano, useRecordatoriosAMano } from '../components/agenda/RecordarPorWhatsapp';
 import { useAusencias } from '../hooks/useAusencias';
@@ -255,6 +258,7 @@ export const CalendarScreen: React.FC = () => {
   /** Sede a domicilio: a dónde va la especialista (y el monto, si lo puso a mano) */
   const [newDireccion, setNewDireccion] = useState<DireccionElegida | null>(null);
   const aDomicilio = settings.tipo === 'domicilio';
+  const [verRuta, setVerRuta] = useState(false);
 
   const handleSelectClient = (clientId: string) => {
     setSelectedClientId(clientId);
@@ -479,6 +483,17 @@ export const CalendarScreen: React.FC = () => {
 
             return (
               <div className="space-y-3 mt-1">
+                {aDomicilio && granularity === 'days' && (
+                  <button type="button" onClick={() => setVerRuta(true)}
+                    className="w-full flex items-center gap-3 p-3 rounded-2xl border border-sky-500/25 bg-sky-500/5 text-left ios-touch cursor-pointer">
+                    <span className="w-9 h-9 rounded-2xl bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0"><Car className="w-4.5 h-4.5" /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[0.875rem] font-bold text-slate-900 dark:text-white">Ruta del día</span>
+                      <span className="block text-[0.75rem] text-slate-500 dark:text-neutral-400">En qué orden va cada especialista, el camino entre casas, km y a qué hora sale</span>
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                  </button>
+                )}
                 {granularity === 'days' && (() => {
                   const noVienen = (especialistas ?? []).filter(e => e.active)
                     .map(e => ({ e, hoy: estadoDelDia(e, currentDateStr, semanaSalon, ausencias, motivoAusencia) }))
@@ -1294,6 +1309,18 @@ export const CalendarScreen: React.FC = () => {
           </motion.div>
         )}
       </AnimatePresence>
+      {aDomicilio && (
+        <RutaDelDia abierta={verRuta} onCerrar={() => setVerRuta(false)} fecha={currentDateStr}
+          cargar={(f) => domicilioApi.ruta(f)} ponerCamino={domicilioApi.camino}
+          imprevistos={{
+            // La agenda se refresca sola: el servidor avisa por el socket
+            voyTarde: domicilioApi.voyTarde, avisar: domicilioApi.avisar, agregarServicio: domicilioApi.agregarServicio,
+            servicios: services.map(s => ({ id: s.id, nombre: s.name, minutos: s.durationMinutes })),
+          }}
+          cercanas={{ cargar: (f) => domicilioApi.cercanas(f), escribir: domicilioApi.escribirACercana }}
+          onAbrirClienta={(id) => { setVerRuta(false); abrirFichaDeClienta(id, 'calendar', navigateTo); }}
+          onAjustes={() => { setVerRuta(false); pedirSeccionAjustes('salon'); navigateTo('settings'); }} />
+      )}
       <CitasPendientes abierto={verPendientes} onCerrar={() => setVerPendientes(false)} citas={appointments} onAbrir={abrirPendiente} />
       <RecordatoriosAMano abierto={verRecordatorios} onCerrar={() => setVerRecordatorios(false)} lista={recordatorios.lista}
         onMarcado={recordatorios.cambiar} onAbrir={abrirRecordatorio} onMiSemana={() => navigateTo('mi-semana')} />

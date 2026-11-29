@@ -1,11 +1,11 @@
 import { api, subirArchivo } from './api';
 import type { AvisoAlergia, PreguntaAlergia } from './saberProductos';
-import type { DomicilioDeCita, EstimacionTraslado } from '../types';
+import type { DomicilioDeCita, EstimacionTraslado, ImprevistoRuta, RutasDelDia, ServicioAgregado } from '../types';
 
 /** Los interruptores que la administración le enciende o apaga a cada especialista */
 export type ClavePermiso =
   | 'alergiasYGustos' | 'notasClienta' | 'visitasPasadas'
-  | 'marcarEstado' | 'llamarEnPizarra' | 'confirmarCitas' | 'reagendarCitas' | 'cancelarCitas' | 'verPrecios'
+  | 'marcarEstado' | 'avisarRetraso' | 'agregarServicioEnCasa' | 'llamarEnPizarra' | 'confirmarCitas' | 'reagendarCitas' | 'cancelarCitas' | 'verPrecios'
   | 'fotosPropias' | 'fotosTodas'
   | 'chatearConClientas' | 'verChatAnterior' | 'plantillasPagas' | 'sugerenciasLalan' | 'verSusPagos';
 
@@ -105,6 +105,16 @@ export const miAgendaApi = {
   /** A domicilio: su GPS en la puerta, la dirección o el monto */
   traslado: (citaId: string, dto: { direccion?: string; referencia?: string; lat?: number; lng?: number; precio?: number }) =>
     api.post<EstimacionTraslado & { domicilio: DomicilioDeCita | null }>(`/especialista/citas/${citaId}/traslado`, dto),
+  /** A domicilio: su ruta del día (orden, camino entre casas, hora de salir, km) */
+  ruta: (fecha: string, sede?: string | null) => api.get<RutasDelDia>(`/especialista/ruta?fecha=${fecha}${sede ? `&sede=${encodeURIComponent(sede)}` : ''}`),
+  /** El camino hasta una de sus visitas puesto a mano (null = la cuenta) */
+  camino: (citaId: string, minutos: number | null) => api.post<{ id: string; llegadaManualMin: number | null }>(`/especialista/citas/${citaId}/camino`, { minutos }),
+  /** A domicilio: va tarde a esa casa (la administración se entera) */
+  voyTarde: (citaId: string, minutos: number) => api.post<ImprevistoRuta>(`/especialista/citas/${citaId}/voy-tarde`, { minutos }),
+  /** A domicilio: Lalan le avisa a la clienta (dentro de las 24 h) */
+  avisar: (citaId: string, texto: string) => api.post<{ ok: true }>(`/especialista/citas/${citaId}/avisar`, { texto }),
+  /** A domicilio: un servicio que la clienta pidió ya en la casa */
+  agregarServicio: (citaId: string, serviceId: string) => api.post<ServicioAgregado>(`/especialista/citas/${citaId}/agregar-servicio`, { serviceId }),
 };
 
 // ── Los chats de la especialista con sus clientas ────────────────

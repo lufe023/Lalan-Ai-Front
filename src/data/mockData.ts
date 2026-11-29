@@ -940,6 +940,7 @@ export const INITIAL_SETTINGS: SalonBusinessSettings = {
   domicilio: {
     cobro: 'distancia', base: 0, porKm: 0, minimo: 0, maxKm: null, redondeo: 1, fijo: 0,
     zonas: [], minutosTraslado: 30, kmPorHora: 25, salida: null,
+    colchonMin: 15, maxVisitasDia: null, maxKmDia: null,
   },
   // Configuration requested by user
   bufferTimeMinutes: 5, // 5 minutos de descanso / preparación entre cita y cita

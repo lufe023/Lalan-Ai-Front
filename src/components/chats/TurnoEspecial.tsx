@@ -107,8 +107,18 @@ export const PedidoFueraDeHorario: React.FC<{ conversacion: Conversation; puedeA
           <Clock className="w-4 h-4" />
         </span>
         <div className="flex-1 min-w-0">
-          <p className="text-[0.8125rem] font-bold leading-snug">{t.nombre} quiere un turno fuera de horario</p>
-          <p className="mt-0.5 text-[0.8125rem] leading-snug">{t.pedido}</p>
+          {/* A domicilio: Lalan lo pasa cuando la visita no cabe en la ruta (no llega a tiempo o pasa tus topes) */}
+          {/^\(?fuera de ruta\)?/i.test(t.pedido ?? '') ? (
+            <>
+              <p className="text-[0.8125rem] font-bold leading-snug">{t.nombre} quiere una visita que no cabe en la ruta</p>
+              <p className="mt-0.5 text-[0.8125rem] leading-snug">{(t.pedido ?? '').replace(/^\(?fuera de ruta\)?\s*[:.,-]?\s*/i, '')}</p>
+            </>
+          ) : (
+            <>
+              <p className="text-[0.8125rem] font-bold leading-snug">{t.nombre} quiere un turno fuera de horario</p>
+              <p className="mt-0.5 text-[0.8125rem] leading-snug">{t.pedido}</p>
+            </>
+          )}
         </div>
       </div>
       {puedeAutorizar ? (
