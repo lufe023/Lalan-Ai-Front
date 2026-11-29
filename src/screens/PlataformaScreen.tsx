@@ -13,6 +13,7 @@ import { OtrosNegocios } from '../components/plataforma/OtrosNegocios';
 import { ReportesExcel } from '../components/plataforma/ReportesExcel';
 import { UsoLalanPlataforma } from '../components/plataforma/UsoLalanPlataforma';
 import { EquipoSoporte } from '../components/plataforma/EquipoSoporte';
+import { SoportePagosPlataforma } from '../components/plataforma/SoportePagosPlataforma';
 import { PortadasPlataforma } from '../components/plataforma/PortadasPlataforma';
 import { VitrinaPlataforma } from '../components/plataforma/VitrinaPlataforma';
 import { GuiasPlataforma } from '../components/plataforma/GuiasPlataforma';
@@ -29,7 +30,7 @@ import { ProveedoresPlataforma } from '../components/plataforma/ProveedoresPlata
 import type { Dispositivo, ResumenLanding } from '../types/plataforma';
 import { useAuth } from '../context/AuthContext';
 
-type Pestana = 'negocios' | 'planes' | 'visitas' | 'calor' | 'piloto' | 'soporte' | 'roles' | 'salud' | 'portadas' | 'guias' | 'vitrina' | 'lalan' | 'productos' | 'mercado' | 'proveedores';
+type Pestana = 'negocios' | 'planes' | 'visitas' | 'calor' | 'piloto' | 'soporte' | 'pagos' | 'roles' | 'salud' | 'portadas' | 'guias' | 'vitrina' | 'lalan' | 'productos' | 'mercado' | 'proveedores';
 const PESTANAS: { id: Pestana; label: string }[] = [
   { id: 'salud', label: 'Salud' },
   { id: 'negocios', label: 'Clientes' },
@@ -38,6 +39,7 @@ const PESTANAS: { id: Pestana; label: string }[] = [
   { id: 'calor', label: 'Mapa de calor' },
   { id: 'piloto', label: 'Piloto' },
   { id: 'soporte', label: 'Equipo' },
+  { id: 'pagos', label: 'Soporte y pagos' },
   { id: 'roles', label: 'Roles' },
   { id: 'portadas', label: 'Portadas' },
   { id: 'guias', label: 'Guías' },
@@ -399,6 +401,7 @@ export const PlataformaScreen: React.FC = () => {
         {pestana === 'negocios' && <NegociosPlataforma soloSoporte={esSoporte} prellenado={prellenado} onPrellenadoUsado={() => setPrellenado(null)} abrirId={abrirNegocio} />}
         {pestana === 'planes' && <PlanesPlataforma />}
         {pestana === 'soporte' && <EquipoSoporte />}
+        {pestana === 'pagos' && <SoportePagosPlataforma />}
         {pestana === 'roles' && <RolesPlataforma />}
         {pestana === 'portadas' && <PortadasPlataforma />}
         {pestana === 'guias' && <GuiasPlataforma />}

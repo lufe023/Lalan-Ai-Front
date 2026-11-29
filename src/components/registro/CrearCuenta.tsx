@@ -2,12 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { AlertCircle, Eye, EyeOff, Gift, Loader2, MailCheck, MessageCircle, Sparkles } from 'lucide-react';
 import { api } from '../../services/api';
+import { useLineaSoporte } from '../../services/lineaSoporte';
 import { useAuth, type ApiUser } from '../../context/AuthContext';
 import { BotonAtras } from '../ui/BotonAtras';
 import { botonOferta, detalleOferta, type OfertaTexto } from '../../landing/textoOferta';
 
 const LARGO_MINIMO = 8;
-const WHATSAPP_LALAN = '18092299444';
 
 const campo = 'w-full px-3.5 py-3 rounded-xl bg-white dark:bg-neutral-900 border border-slate-200/80 dark:border-neutral-800 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/40 transition';
 const etiqueta = 'block text-xs font-semibold text-slate-600 dark:text-neutral-400 mb-1.5';
@@ -39,6 +39,7 @@ function limpiarDireccion() {
 export const CrearCuenta: React.FC<{ plan?: string | null; visita?: string | null; onVolver: (correo?: string) => void }> = ({ plan, visita, onVolver }) => {
   const { entrarConSesion } = useAuth();
   const [paso, setPaso] = useState<'datos' | 'codigo'>('datos');
+  const soporte = useLineaSoporte();
   const [nombre, setNombre] = useState('');
   const [salon, setSalon] = useState('');
   const [telefono, setTelefono] = useState('');
@@ -115,7 +116,7 @@ export const CrearCuenta: React.FC<{ plan?: string | null; visita?: string | nul
         )}
         {/ahora mismo no podemos|whatsapp/i.test(error) && (
           <a className="font-bold underline inline-flex items-center gap-1" target="_blank" rel="noopener"
-            href={`https://wa.me/${WHATSAPP_LALAN}?text=${encodeURIComponent(`Hola, quiero crear la cuenta de ${salon.trim() || 'mi salón'} en Lalan. Soy ${nombre.trim()}, mi correo es ${correo.trim()}.`)}`}>
+            href={soporte.wa(`Hola, quiero crear la cuenta de ${salon.trim() || 'mi salón'} en Lalan. Soy ${nombre.trim()}, mi correo es ${correo.trim()}.`)}>
             <MessageCircle className="w-3.5 h-3.5" /> Escribir a Lalan por WhatsApp
           </a>
         )}
@@ -187,7 +188,7 @@ export const CrearCuenta: React.FC<{ plan?: string | null; visita?: string | nul
             {ocupado ? <><Loader2 className="w-4 h-4 animate-spin" /> Enviando el código…</> : <><Sparkles className="w-4 h-4" /> Crear mi cuenta</>}
           </button>
           <p className="text-center text-[0.8125rem] text-slate-500 dark:text-neutral-400">
-            ¿Prefieres que te la instalemos? <a href={`https://wa.me/${WHATSAPP_LALAN}?text=${encodeURIComponent('Hola, quiero que me instalen Lalan en mi salón.')}`} target="_blank" rel="noopener" className="font-semibold text-[var(--primary)] hover:underline">Escríbenos</a>
+            ¿Prefieres que te la instalemos? <a href={soporte.wa('Hola, quiero que me instalen Lalan en mi salón.')} target="_blank" rel="noopener" className="font-semibold text-[var(--primary)] hover:underline">Escríbenos</a>
           </p>
         </form>
       )}

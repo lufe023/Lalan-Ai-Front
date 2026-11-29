@@ -19,6 +19,7 @@ import {
   BellRing,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { AyudaSoporte } from './AyudaSoporte';
 import { useApp } from '../../context/AppContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { UserRole } from '../../types';
@@ -226,6 +227,11 @@ export const IOSHeader: React.FC<IOSHeaderProps> = ({
                         <Activity className="w-4 h-4 text-[var(--primary)]" />
                         <span>Mi actividad</span>
                       </button>
+                    )}
+
+                    {/* Ayuda y soporte: el WhatsApp de soporte (el equipo de Lalan no se escribe a sí mismo) */}
+                    {currentUser.role !== 'super_admin' && currentUser.role !== 'support' && !currentUser.soporte && (
+                      <AyudaSoporte alTocar={() => setShowUserMenu(false)} />
                     )}
 
                     <div className="border-t border-slate-200 dark:border-neutral-800 pt-1.5 mt-0.5 flex flex-wrap items-center justify-between gap-1">
