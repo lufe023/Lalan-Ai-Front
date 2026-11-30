@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Clock, Plus, Trash2 } from 'lucide-react';
+import { Archive, Check, Clock, Plus, Trash2 } from 'lucide-react';
 import { bienvenidaApi } from '../../services/bienvenida';
 import type { Plantillas, ServicioAGuardar, ServicioLeido } from '../../types/bienvenida';
+import { serviciosApi } from '../../services/limpiarServicios';
+import { useConfirmar } from '../ui/ModalConfirmar';
 import { SubirLista } from './SubirLista';
 import { Aviso, BotonPrincipal, BotonSecundario, Cargando, Encabezado, Tarjeta, claseCampo, leerNumero } from './comun';
 
@@ -15,8 +17,11 @@ const nuevaClave = () => `extra-${Math.random().toString(36).slice(2, 9)}`;
 
 /**
  * Paso 5: marcar casillas y poner precios. Los servicios típicos de su tipo
- * de salón ya vienen con la duración y lo que llevan; los más comunes, ya
- * marcados. Con una foto de su lista de precios se llena solo.
+ * de salón ya vienen con la duración y lo que llevan, pero NINGUNO marcado:
+ * antes venían marcados los más comunes y muchas dueñas terminaban con
+ * servicios que no hacen sin saber cómo quitarlos. Solo se agrega lo que ella
+ * toca (o lo que trae la foto de su lista de precios). Si vuelve a este paso,
+ * lo que ya tiene viene marcado, y desmarcarlo lo manda a «Archivados».
  */
 export const PasoServicios: React.FC<{ onSiguiente: () => void }> = ({ onSiguiente }) => {
   const [plantillas, setPlantillas] = useState<Plantillas | null>(null);
@@ -25,15 +30,15 @@ export const PasoServicios: React.FC<{ onSiguiente: () => void }> = ({ onSiguien
   const [resumenFoto, setResumenFoto] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
+  const { confirmar, modalConfirmar } = useConfirmar();
 
   useEffect(() => {
     bienvenidaApi.plantillas()
       .then((p) => {
         setPlantillas(p);
-        const yaTiene = p.servicios.some((s) => s.yaLoTienes);
         setMarcas(Object.fromEntries(p.servicios.map((s) => [s.clave, {
-          // Si ya tiene servicios, se marca lo que tiene; si empieza, lo más común
-          marcado: s.yaLoTienes ? true : !yaTiene && s.comun,
+          // Solo lo que ya tiene viene marcado: nada se agrega sin que ella lo toque
+          marcado: !!s.yaLoTienes,
           precio: s.yaLoTienes ? String(s.yaLoTienes.precio) : '',
           duracion: s.yaLoTienes?.duracion ?? s.duracion,
         }])));
@@ -93,8 +98,20 @@ export const PasoServicios: React.FC<{ onSiguiente: () => void }> = ({ onSiguien
       });
     }
     if (!lista.length) { setError('Marca al menos un servicio.'); return; }
+    // Los que ya tenía y desmarcó: no los hace. Se archivan (nunca se borran)
+    const quitar = (plantillas?.servicios ?? []).filter((s) => s.yaLoTienes && !marcas[s.clave]?.marcado);
+    if (quitar.length) {
+      const ok = await confirmar({
+        titulo: quitar.length === 1 ? `¿Archivar «${quitar[0].nombre}»?` : `¿Archivar ${quitar.length} servicios que ya tenías?`,
+        mensaje: `Los desmarcaste: ${quitar.map((s) => s.yaLoTienes!.nombre).join(', ')}. Salen de tu catálogo, pero no se borra nada: quedan en Catálogo → «Archivados» y los devuelves cuando quieras.`,
+        textoConfirmar: 'Archivar y seguir',
+        icono: <Archive className="w-7 h-7" aria-hidden="true" />,
+      });
+      if (!ok) return;
+    }
     setGuardando(true);
     try {
+      if (quitar.length) await serviciosApi.archivarVarios(quitar.map((s) => s.yaLoTienes!.serviceId));
       await bienvenidaApi.servicios(lista);
       onSiguiente();
     } catch (e) {
@@ -109,7 +126,7 @@ export const PasoServicios: React.FC<{ onSiguiente: () => void }> = ({ onSiguien
 
   return (
     <div className="space-y-5">
-      <Encabezado titulo="¿Qué servicios haces?" texto="Marca los que haces y pon tu precio. La duración y lo que lleva cada uno ya los preparé; los puedes cambiar." />
+      <Encabezado titulo="¿Qué servicios haces?" texto="Toca solo los que haces y pon tu precio. Lo que no marques no se agrega. La duración y lo que lleva cada uno ya los preparé; los puedes cambiar." />
       <Tarjeta className="space-y-2">
         <SubirLista onLeidos={(l) => { setResumenFoto(''); aplicarFoto(l); }} onError={setError} />
         {resumenFoto && <Aviso>{resumenFoto}</Aviso>}
@@ -134,6 +151,11 @@ export const PasoServicios: React.FC<{ onSiguiente: () => void }> = ({ onSiguien
                     </span>
                     {m.deLaFoto && <span className="text-[0.6875rem] font-bold text-[var(--primary)]">De tu lista</span>}
                   </button>
+                  {s.yaLoTienes && !m.marcado && (
+                    <p className="pl-9 flex items-center gap-1.5 text-[0.75rem] text-amber-700 dark:text-amber-300">
+                      <Archive className="w-3.5 h-3.5 shrink-0" /> Ya lo tenías: al guardar se va a «Archivados».
+                    </p>
+                  )}
                   {m.marcado && (
                     <div className="flex items-center gap-2 pl-9">
                       <input value={m.precio} onChange={(e) => cambiar(s.clave, { precio: e.target.value })} inputMode="decimal" placeholder="Precio" aria-label={`Precio de ${s.nombre}`} className={`${claseCampo} flex-1`} />
@@ -172,9 +194,10 @@ export const PasoServicios: React.FC<{ onSiguiente: () => void }> = ({ onSiguien
       {error && <Aviso tipo="error">{error}</Aviso>}
       <div className="sticky bottom-0 -mx-4 px-4 pt-3 pb-1 bg-gradient-to-t from-[#f8fafc] dark:from-[#09090b] via-[#f8fafc] dark:via-[#09090b] to-transparent">
         <BotonPrincipal onClick={seguir} cargando={guardando} className="w-full">
-          Guardar {marcados} {marcados === 1 ? 'servicio' : 'servicios'}
+          {marcados ? `Guardar ${marcados} ${marcados === 1 ? 'servicio' : 'servicios'}` : 'Toca los servicios que haces'}
         </BotonPrincipal>
       </div>
+      {modalConfirmar}
     </div>
   );
 };

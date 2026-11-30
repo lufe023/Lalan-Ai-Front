@@ -59,6 +59,7 @@ import { QueDiceLalan } from '../components/catalogo/QueDiceLalan';
 import { CatalogoALalan } from '../components/catalogo/CatalogoALalan';
 import { hayEnlacePendiente } from '../utils/canva';
 import { ArchivadosCatalogo } from '../components/catalogo/ArchivadosCatalogo';
+import { AvisoQuitarLosQueNoHaces, QuitarLosQueNoHaces } from '../components/catalogo/QuitarLosQueNoHaces';
 import { useConfirmar } from '../components/ui/ModalConfirmar';
 import { FotoSugerida } from '../components/catalogo/FotoSugerida';
 import { QueProductoEs, type VinculoPendiente } from '../components/catalogo/QueProductoEs';
@@ -146,6 +147,8 @@ export const CatalogScreen: React.FC = () => {
   const iconoCategoria = (kind: 'service' | 'product', key: string) => categoriaPorClave(kind, key)?.icon || '✨';
   // Abierto solo si se volvió de conectar Canva con un diseño a medio leer
   const [catalogoALalan, setCatalogoALalan] = useState(hayEnlacePendiente);
+  /** «Quitar los que no haces»: elegir varios servicios y archivarlos juntos */
+  const [limpiando, setLimpiando] = useState(false);
   const primeraCategoria = (kind: 'service' | 'product') => {
     const c = categoriasDe(kind)[0];
     return { category: c?.key ?? '', categoryName: c?.name ?? '' };
@@ -717,6 +720,9 @@ export const CatalogScreen: React.FC = () => {
             setSelectedCategory('all');
           }}
         />
+
+        {/* Servicios que nunca se han usado (los que marcó al configurar y no hace): se dice arriba, con el botón para quitarlos */}
+        {activeTab === 'services' && <AvisoQuitarLosQueNoHaces cuantosServicios={services.length} onAbrir={() => setLimpiando(true)} />}
 
         {activeTab !== 'ofertas' && activeTab !== 'archivados' && (<>
         {/* Search Bar */}
@@ -2038,6 +2044,7 @@ export const CatalogScreen: React.FC = () => {
       </IOSModal>
       <RecibirMercancia producto={recibiendo} onClose={() => setRecibiendo(null)} />
       <ProveedoresDelProducto producto={conProveedores} onClose={() => setConProveedores(null)} onCambio={cargarProveedores} />
+      <QuitarLosQueNoHaces abierto={limpiando} onCerrar={() => setLimpiando(false)} />
       <CatalogoALalan
         isOpen={catalogoALalan}
         onClose={() => setCatalogoALalan(false)}
