@@ -57,6 +57,7 @@ import { GananciaDelPreparado } from '../components/catalogo/GananciaDelPreparad
 import { PASTILLA_DE_NIVEL, nivelDeGanancia } from '../utils/ganancia';
 import { QueDiceLalan } from '../components/catalogo/QueDiceLalan';
 import { CatalogoALalan } from '../components/catalogo/CatalogoALalan';
+import { hayEnlacePendiente } from '../utils/canva';
 import { ArchivadosCatalogo } from '../components/catalogo/ArchivadosCatalogo';
 import { useConfirmar } from '../components/ui/ModalConfirmar';
 import { FotoSugerida } from '../components/catalogo/FotoSugerida';
@@ -143,7 +144,8 @@ export const CatalogScreen: React.FC = () => {
   const [cargandoFactura, setCargandoFactura] = useState(false);
   const { base, dinero, enSuMoneda, esExtranjera, enBase } = useDinero();
   const iconoCategoria = (kind: 'service' | 'product', key: string) => categoriaPorClave(kind, key)?.icon || '✨';
-  const [catalogoALalan, setCatalogoALalan] = useState(false);
+  // Abierto solo si se volvió de conectar Canva con un diseño a medio leer
+  const [catalogoALalan, setCatalogoALalan] = useState(hayEnlacePendiente);
   const primeraCategoria = (kind: 'service' | 'product') => {
     const c = categoriasDe(kind)[0];
     return { category: c?.key ?? '', categoryName: c?.name ?? '' };
