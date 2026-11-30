@@ -3,6 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { terminarConexionInstagram } from '../../utils/instagramLogin';
 import { guardarNumeros, guardarPendientes, terminarFacebook } from '../../utils/facebookLogin';
 import { pedirSeccionAjustes } from '../ajustes/MenuAjustes';
+import { terminarConexionCanva } from '../../utils/canva';
 
 /** Saca de la dirección los parámetros de vuelta (para que recargar no lo repita) */
 function limpiarDireccion(claves: string[]) {
@@ -19,6 +20,8 @@ function limpiarDireccion(claves: string[]) {
  *    la dueña elija la de su negocio, igual que en la computadora.
  *  · WhatsApp: queda conectado ahí mismo; si autorizó varios números, se
  *    abre "Lalan en los chats" para que elija cuál.
+ *  · Canva («Pásale a Lalan tu catálogo»): queda conectada y se vuelve al
+ *    Catálogo, donde Lalan sigue leyendo el diseño que la dueña pegó.
  */
 export const RetornoInstagram: React.FC = () => {
   const { recargarBots, showToast, navigateTo } = useApp();
@@ -38,6 +41,23 @@ export const RetornoInstagram: React.FC = () => {
       terminarConexionInstagram(ig.code, ig.state)
         .then(async (r) => { await recargarBots(); showToast('Instagram conectado', `Lalan ya recibe los mensajes de ${r.instagram}.`, 'success'); })
         .catch((e) => showToast('No se pudo conectar Instagram', (e as Error)?.message || 'Inténtalo de nuevo.', 'warning'));
+      return;
+    }
+
+    const canva = { code: q.get('canva_code'), state: q.get('canva_state'), error: q.get('canva_error') };
+    if (canva.code || canva.error) {
+      hecho.current = true;
+      limpiarDireccion(['canva_code', 'canva_state', 'canva_error']);
+      if (!canva.code || !canva.state) {
+        showToast('No se conectó Canva', canva.error === 'cancelado' || canva.error === 'access_denied' ? 'Cerraste la ventana antes de aceptar.' : `Canva: ${canva.error}`, 'warning');
+        navigateTo('catalog');
+        return;
+      }
+      terminarConexionCanva(canva.code, canva.state)
+        .then((r) => showToast('Canva conectado', `Lalan ya puede abrir tus diseños${r.cuenta ? ` de ${r.cuenta}` : ''}.`, 'success'))
+        .catch((e) => showToast('No se pudo conectar Canva', (e as Error)?.message || 'Inténtalo de nuevo.', 'warning'))
+        // Al Catálogo: «Pásale a Lalan tu catálogo» se abre solo con el enlace que estaba leyendo
+        .finally(() => navigateTo('catalog'));
       return;
     }
 
