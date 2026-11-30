@@ -4,9 +4,10 @@ import { api } from '../../services/api';
 import { numeroBonito, numeroSoporteCambiado } from '../../services/lineaSoporte';
 import { IOSToggle } from '../ui/IOSToggle';
 import { useConfirmar } from '../ui/ModalConfirmar';
+import { AQuienContestaSoporte, ContactoElegido, ModoSoporte } from './AQuienContestaSoporte';
 
 interface Cuenta { banco: string; tipo: string; numero: string; titular: string; documento: string; moneda: string }
-interface Ajuste { numero: string; canalId: string | null; lalanContesta: boolean; contestarProspectos: boolean; cuentas: Cuenta[]; nota: string }
+interface Ajuste { numero: string; canalId: string | null; lalanContesta: boolean; contestarProspectos: boolean; aQuien: ModoSoporte; siempre: ContactoElegido[]; nunca: ContactoElegido[]; cuentas: Cuenta[]; nota: string }
 interface Linea { id: string; nombre: string; salon: string; sede: string; coexistencia: boolean }
 interface Datos { ajuste: Ajuste; lineas: Linea[] }
 
@@ -19,7 +20,7 @@ const CAMPO = 'mt-1 w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-neutral-800
  * como soporte, y las cuentas para pagar por transferencia que ven las dueñas
  * en «Tu plan → Cómo pagar» y que Lalan da por WhatsApp.
  */
-export const SoportePagosPlataforma: React.FC = () => {
+export const SoportePagosPlataforma: React.FC<{ onAbrirNegocio?: (tenantId: string) => void }> = ({ onAbrirNegocio }) => {
   const [datos, setDatos] = useState<Datos | null>(null);
   const [aj, setAj] = useState<Ajuste | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -82,7 +83,7 @@ export const SoportePagosPlataforma: React.FC = () => {
           </select>
           <span className="block mt-1 text-[0.6875rem] font-normal text-slate-500">
             {linea
-              ? <>Lo que una dueña o su equipo escriba a ese número lo contesta Lalan como soporte: sabe su plan, cuánto lleva y hasta cuándo pagó. Te pasa pagos, cambios de plan, quejas y errores con un aviso que abre su salón aquí. Si contestas tú desde el teléfono, Lalan se calla 12 horas en ese chat. Tus contactos guardados siguen siendo tuyos.</>
+              ? <>Lo que una dueña o su equipo escriba a ese número lo contesta Lalan como soporte: sabe su plan, cuánto lleva y hasta cuándo pagó. Te pasa pagos, cambios de plan, quejas y errores con un aviso que abre su salón aquí. Si contestas tú desde el teléfono, Lalan se calla 12 horas en ese chat. Abajo eliges a quién le contesta.</>
               : 'Elige el WhatsApp ya conectado que es el de soporte (el número de arriba).'}
           </span>
         </label>
@@ -90,13 +91,16 @@ export const SoportePagosPlataforma: React.FC = () => {
         {linea && (
           <>
             <div className="flex items-start justify-between gap-3">
-              <div><p className="text-[0.8125rem] font-bold">Lalan contesta en la línea de soporte</p><p className="text-[0.6875rem] text-slate-500">Apagado: los mensajes te llegan solo a ti.</p></div>
+              <div><p className="text-[0.8125rem] font-bold">Lalan contesta en la línea de soporte</p><p className="text-[0.6875rem] text-slate-500">Apagado: Lalan no contesta a nadie en ese número; los mensajes te llegan solo a ti.</p></div>
               <IOSToggle checked={aj.lalanContesta} onChange={(v) => cambiar({ lalanContesta: v })} ariaLabel="Lalan contesta en la línea de soporte" />
             </div>
-            <div className="flex items-start justify-between gap-3">
-              <div><p className="text-[0.8125rem] font-bold">También a quien todavía no es cliente</p><p className="text-[0.6875rem] text-slate-500">Le cuenta qué es Lalan, los planes y cómo crear su cuenta, y te avisa. Apagado: solo te avisa.</p></div>
-              <IOSToggle checked={aj.contestarProspectos} onChange={(v) => cambiar({ contestarProspectos: v })} ariaLabel="Lalan contesta a quien todavía no es cliente" />
-            </div>
+            {aj.lalanContesta && (
+              <AQuienContestaSoporte
+                aQuien={aj.aQuien} siempre={aj.siempre} nunca={aj.nunca}
+                onGuardado={(a) => setAj((x) => (x ? { ...x, ...a, contestarProspectos: a.aQuien === 'clientes_y_nuevos' } : x))}
+                onAbrirNegocio={onAbrirNegocio}
+              />
+            )}
           </>
         )}
       </div>

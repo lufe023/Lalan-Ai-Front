@@ -401,7 +401,7 @@ export const PlataformaScreen: React.FC = () => {
         {pestana === 'negocios' && <NegociosPlataforma soloSoporte={esSoporte} prellenado={prellenado} onPrellenadoUsado={() => setPrellenado(null)} abrirId={abrirNegocio} />}
         {pestana === 'planes' && <PlanesPlataforma />}
         {pestana === 'soporte' && <EquipoSoporte />}
-        {pestana === 'pagos' && <SoportePagosPlataforma />}
+        {pestana === 'pagos' && <SoportePagosPlataforma onAbrirNegocio={(id) => { setAbrirNegocio(id); setPestana('negocios'); }} />}
         {pestana === 'roles' && <RolesPlataforma />}
         {pestana === 'portadas' && <PortadasPlataforma />}
         {pestana === 'guias' && <GuiasPlataforma />}
