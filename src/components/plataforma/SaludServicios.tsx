@@ -1,14 +1,22 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Activity, Loader2, RefreshCw } from 'lucide-react';
+import { Activity, CheckCircle2, AlertTriangle, XCircle, CircleDashed, Loader2, RefreshCw } from 'lucide-react';
 import { api } from '../../services/api';
 import { horaDe } from '../../utils/hora';
 import { TodosLosCanales } from './TodosLosCanales';
-import { HistorialSalud } from './HistorialSalud';
-import { CuentasSinSalon, DatosSalud, Estado, FallosN8n, VISTA } from './saludVista';
+import { HistorialSalud, ListaFallos, type FalloN8n } from './HistorialSalud';
+import { FallosN8n } from './FallosN8n';
 
-interface Servicio { id: string; grupo?: string; nombre: string; descripcion: string; estado: Estado; detalle: string; ms: number | null; revisadoEn: string | null; enlaces?: { negocioId: string; texto: string }[]; datos?: DatosSalud }
+type Estado = 'ok' | 'aviso' | 'caido' | 'sin_configurar';
+interface Servicio { id: string; grupo?: string; nombre: string; descripcion: string; estado: Estado; detalle: string; ms: number | null; revisadoEn: string | null; enlaces?: { negocioId: string; texto: string }[]; fallos?: FalloN8n[] }
 interface Grupo { id: string; nombre: string; descripcion: string }
 interface Salud { grupos?: Grupo[]; servicios: Servicio[] }
+
+const VISTA: Record<Estado, { texto: string; icono: React.FC<{ className?: string }>; clase: string; borde: string }> = {
+  ok: { texto: 'Bien', icono: CheckCircle2, clase: 'text-emerald-600 dark:text-emerald-400', borde: 'border-emerald-200 dark:border-emerald-900/60' },
+  aviso: { texto: 'Atención', icono: AlertTriangle, clase: 'text-amber-600 dark:text-amber-400', borde: 'border-amber-300 dark:border-amber-800' },
+  caido: { texto: 'Caído', icono: XCircle, clase: 'text-rose-600 dark:text-rose-400', borde: 'border-rose-300 dark:border-rose-800' },
+  sin_configurar: { texto: 'Sin configurar', icono: CircleDashed, clase: 'text-slate-400', borde: 'border-slate-200 dark:border-neutral-800' },
+};
 const ORDEN: Record<Estado, number> = { caido: 0, aviso: 1, sin_configurar: 2, ok: 3 };
 const REFRESCO_MS = 60_000;
 
@@ -18,10 +26,12 @@ export const SaludServicios: React.FC<{ onAbrirNegocio?: (id: string) => void }>
   const [revisando, setRevisando] = useState(false);
   const [error, setError] = useState('');
   const [verCanales, setVerCanales] = useState(false);
+  const [verFallosN8n, setVerFallosN8n] = useState(false);
+  /** El servicio que se mira en el historial ('' = todos) */
   const [servicioHistorial, setServicioHistorial] = useState('');
   const verHistorial = (id: string) => {
     setServicioHistorial(id);
-    document.getElementById('historial-salud')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    requestAnimationFrame(() => document.getElementById('historial-salud')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
 
   const cargar = useCallback(() => {
@@ -79,8 +89,6 @@ export const SaludServicios: React.FC<{ onAbrirNegocio?: (id: string) => void }>
                     <span className={`flex items-center gap-1 text-[0.75rem] font-bold ${v.clase}`}><v.icono className="w-4 h-4" /> {v.texto}</span>
                   </div>
                   <p className="text-xs text-slate-700 dark:text-neutral-200">{s.detalle}</p>
-                  {s.estado !== 'ok' && s.datos?.n8n && s.datos.n8n.length > 0 && <FallosN8n fallos={s.datos.n8n} max={3} />}
-                  {s.estado !== 'ok' && s.datos?.cuentas && s.datos.cuentas.length > 0 && <CuentasSinSalon cuentas={s.datos.cuentas} />}
                   {s.enlaces && s.enlaces.length > 0 && (
                     <ul className="space-y-1">
                       {s.enlaces.map((e, i) => (
@@ -90,13 +98,19 @@ export const SaludServicios: React.FC<{ onAbrirNegocio?: (id: string) => void }>
                       ))}
                     </ul>
                   )}
+                  {s.fallos && s.fallos.length > 0 && <ListaFallos fallos={s.fallos} max={3} />}
+                  {s.id === 'n8n_errores' && s.estado !== 'sin_configurar' && (
+                    <button type="button" onClick={() => setVerFallosN8n(v => !v)} className="text-[0.75rem] font-bold text-[var(--primary)] hover:underline cursor-pointer" aria-expanded={verFallosN8n}>
+                      {verFallosN8n ? 'Ocultar los fallos' : 'Ver los fallos de n8n (24 h, 7 días) →'}
+                    </button>
+                  )}
                   {s.id === 'canales' && s.estado !== 'sin_configurar' && (
                     <button type="button" onClick={() => setVerCanales(v => !v)} className="text-[0.75rem] font-bold text-[var(--primary)] hover:underline cursor-pointer" aria-expanded={verCanales}>
                       {verCanales ? 'Ocultar la lista' : 'Ver todos los canales →'}
                     </button>
                   )}
                   <p className="text-[0.6875rem] text-slate-400">{s.descripcion}{s.ms !== null ? ` · ${s.ms} ms` : ''}{s.revisadoEn ? ` · revisado ${horaDe(s.revisadoEn)}` : ''}</p>
-                  <button type="button" onClick={() => verHistorial(s.id)} className="text-[0.75rem] font-bold text-[var(--primary)] hover:underline cursor-pointer">Ver su historial →</button>
+                  <button type="button" onClick={() => verHistorial(s.id)} className="text-[0.6875rem] font-bold text-slate-500 dark:text-neutral-400 hover:text-[var(--primary)] hover:underline cursor-pointer">Ver su historial →</button>
                 </article>
               );
               })}
@@ -107,7 +121,16 @@ export const SaludServicios: React.FC<{ onAbrirNegocio?: (id: string) => void }>
 
       {verCanales && <TodosLosCanales onAbrirNegocio={onAbrirNegocio} onCerrar={() => setVerCanales(false)} />}
 
-      <HistorialSalud servicios={datos.servicios} grupos={grupos} servicio={servicioHistorial} onServicio={setServicioHistorial} />
+      {verFallosN8n && <FallosN8n onCerrar={() => setVerFallosN8n(false)} />}
+
+      <HistorialSalud
+        servicios={datos.servicios}
+        grupos={grupos}
+        vista={VISTA}
+        servicio={servicioHistorial}
+        onServicio={setServicioHistorial}
+        onAbrirNegocio={onAbrirNegocio}
+      />
     </section>
   );
 };
