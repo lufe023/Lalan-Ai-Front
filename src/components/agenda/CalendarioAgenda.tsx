@@ -250,8 +250,9 @@ export const CalendarioAgenda: React.FC<Props> = ({
     cita: Appointment; x0: number; y0: number; offsetMin: number; movido: boolean;
     destino: { col: number; min: number } | null;
   } | null>(null);
-  const sePuedeMover = (c: Appointment) => ESTADOS_MOVIBLES.includes(c.status)
-    && new Date(`${c.date}T${c.time}:00`).getTime() > ahora.getTime();
+  // Una cita que ya pasó y nadie atendió se puede pasar a más tarde: lo que
+  // no se puede es dejarla en el pasado (eso lo revisa quien la mueve)
+  const sePuedeMover = (c: Appointment) => ESTADOS_MOVIBLES.includes(c.status);
 
   const destinoEn = (x: number, yPx: number, offsetMin: number, dur: number) => {
     const col = columnasRef.current.findIndex(el => {
@@ -389,7 +390,7 @@ export const CalendarioAgenda: React.FC<Props> = ({
       {moviendo && (
         <div className="mx-3 mb-2 px-3 py-2 rounded-2xl bg-[var(--primary)]/10 text-[0.8125rem] text-slate-800 dark:text-neutral-100">
           <span className="font-bold">Arrastra una cita</span> a otra hora{porEspecialista ? ' o a otra especialista' : ' o a otro día'}. Antes de guardar te pregunto.
-          <span className="block text-[0.75rem] text-slate-500 dark:text-neutral-400">Las que ya pasaron, las que se están atendiendo y las completadas no se mueven.</span>
+          <span className="block text-[0.75rem] text-slate-500 dark:text-neutral-400">Las que se están atendiendo, las completadas y las canceladas no se mueven. Una que ya pasó y no se atendió sí: pásala a una hora que venga.</span>
         </div>
       )}
 
@@ -503,7 +504,7 @@ export const CalendarioAgenda: React.FC<Props> = ({
                           onPointerUp={soltarArrastre}
                           onPointerCancel={() => setArrastre(null)}
                           title={`${hora12(c.time)} · ${c.clientName} · ${c.serviceName} · ${c.staffName}`}
-                          className={`absolute z-10 rounded-lg px-1.5 py-1 text-left overflow-hidden ios-touch hover:z-30 hover:shadow-md transition-shadow select-none ${
+                          className={`absolute z-10 flex flex-col justify-start items-stretch rounded-lg px-1.5 py-1 text-left overflow-hidden ios-touch hover:z-30 hover:shadow-md transition-shadow select-none ${
                             cancelada ? 'opacity-45' : ''
                           } ${movible ? 'cursor-grab active:cursor-grabbing ring-2 ring-[var(--primary)]/40' : 'cursor-pointer'} ${
                             moviendo && !movible ? 'opacity-50' : ''
