@@ -105,6 +105,12 @@ export const CalendarScreen: React.FC = () => {
   const [calendarGranularity, setCalendarGranularity] = useState<CalendarGranularity>('days');
   /* Lista (la de siempre) o calendario (días en columnas, como Google Calendar) */
   const [vistaAgenda, setVistaAgenda] = useState<VistaAgenda>(leerVistaAgenda);
+  // Una novedad («Llévame a la Agenda») pidió otra vista con la Agenda ya abierta
+  useEffect(() => {
+    const otra = () => setVistaAgenda(leerVistaAgenda());
+    window.addEventListener('lalan:agenda-vista', otra);
+    return () => window.removeEventListener('lalan:agenda-vista', otra);
+  }, []);
 
   // ── UI State ─────────────────────────────────────────────────────────────
   const [selectedCategory, setSelectedCategory] = useState<ServiceCategory | 'all'>('all');
