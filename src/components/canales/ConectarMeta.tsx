@@ -165,13 +165,17 @@ export const ConectarMeta: React.FC<{ incrustado?: boolean }> = ({ incrustado })
       try { await irAWhatsapp(coexistencia, sede || undefined); } catch (e) { fallo(e); setOcupado(null); }
       return;
     }
-    try {
-      const r = await abrirRegistroWhatsapp(cfg, coexistencia);
-      await listoWhatsapp(await api.post<ResultadoWhatsapp>('/bots/conexion/whatsapp', { ...r, locationId: sede || undefined }));
-    } catch (e) {
-      // Si cerró Meta con su app, casi siempre es que Meta no le ofreció conectarla: se le dice qué hacer ahí mismo
+    let r: Awaited<ReturnType<typeof abrirRegistroWhatsapp>>;
+    try { r = await abrirRegistroWhatsapp(cfg, coexistencia); } catch (e) {
+      // Si cerró Meta con su app, casi siempre es que Meta no le ofreció conectarla: se le dice qué hacer ahí mismo.
+      // Solo lo que pasa dentro de Meta; un error de Lalan al guardar se muestra tal cual (abajo)
       if (coexistencia) setGuia('trabada'); else fallo(e);
-    } finally { setOcupado(null); }
+      setOcupado(null);
+      return;
+    }
+    try {
+      await listoWhatsapp(await api.post<ResultadoWhatsapp>('/bots/conexion/whatsapp', { ...r, locationId: sede || undefined }));
+    } catch (e) { fallo(e); } finally { setOcupado(null); }
   };
 
   const usarNumero = async (id: string) => {
