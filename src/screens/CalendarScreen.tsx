@@ -524,6 +524,16 @@ export const CalendarScreen: React.FC = () => {
             onAbrir={setActiveAppointment}
             onNueva={agendarEnHueco}
             extra={<>
+              {/* El filtro de categoría que se eligió en la lista: se ve y se quita aquí mismo */}
+              {selectedCategory !== 'all' && (() => {
+                const cat = categoriaPorClave('service', selectedCategory);
+                return (
+                  <button type="button" onClick={() => setSelectedCategory('all')} aria-label="Quitar el filtro de categoría"
+                    className="px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap ios-touch cursor-pointer shrink-0 flex items-center gap-1 bg-slate-900 dark:bg-white text-white dark:text-slate-900">
+                    {`${cat?.icon ?? ''} ${cat?.name ?? selectedCategory}`.trim()} <X className="w-3.5 h-3.5" />
+                  </button>
+                );
+              })()}
               <button type="button" onClick={() => setVerPendientes(true)}
                 className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap ios-touch cursor-pointer shrink-0 ${
                   totalPendientes
