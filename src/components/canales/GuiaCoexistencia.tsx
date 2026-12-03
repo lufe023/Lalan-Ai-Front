@@ -69,7 +69,7 @@ export const GuiaCoexistencia: React.FC<{
   );
 
   const titulo = paso === 'antes' ? 'Antes de empezar' : paso === 'meta' ? 'Lo que vas a ver en Meta' : 'Se cerró Meta sin conectar';
-  const subtitulo = paso === 'antes' ? 'Paso 1 de 2 · 1 minuto' : paso === 'meta' ? 'Paso 2 de 2 · unos 4 minutos' : 'Tu WhatsApp sigue igual que antes';
+  const subtitulo = paso === 'antes' ? 'Paso 1 de 2 · 1 minuto' : paso === 'meta' ? 'Paso 2 de 2 · unos 4 minutos' : 'Elige cómo seguir';
 
   return (
     <IOSModal isOpen={!!paso} onClose={onCerrar} title={titulo} subtitle={subtitulo} fixedHeight={false}>
