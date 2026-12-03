@@ -6,12 +6,13 @@ import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { useSedeActiva } from '../../context/SedeActivaContext';
 import { IOSModal } from '../ui/IOSModal';
-import { abrirLoginPaginas, abrirRegistroWhatsapp, type ConfigMeta } from '../../utils/metaSdk';
+import { abrirLoginPaginas, abrirRegistroWhatsapp, CerroMeta, type ConfigMeta } from '../../utils/metaSdk';
 import { conectarSoloInstagram } from '../../utils/instagramLogin';
 import { irAFacebook, irAWhatsapp, necesitaRedireccion, tomarNumeros, tomarPendientes, type NumerosPendientes, type ResultadoWhatsapp } from '../../utils/facebookLogin';
 import type { CommunicationChannel } from '../../types';
 import { sedeDeLaGuia } from '../guias/GuiaEnCurso';
 import { WhatsappEnTuTelefono } from './WhatsappEnTuTelefono';
+import { GuiaCoexistencia, type PasoGuia } from './GuiaCoexistencia';
 
 /** Si Lalan trajo a la persona con "Llévame" para una sede, esa sede ya viene elegida */
 const sedeGuia = (sedes: Sede[]) => {
@@ -45,7 +46,7 @@ const NOMBRE: Record<CommunicationChannel, string> = { whatsapp: 'WhatsApp', ins
  */
 export const ConectarMeta: React.FC<{ incrustado?: boolean }> = ({ incrustado }) => {
   const { confirmar, modalConfirmar } = useConfirmar();
-  const { botConfigs, recargarBots, showToast } = useApp();
+  const { botConfigs, recargarBots, showToast, settings } = useApp();
   const { currentUser } = useAuth();
   // Con una sede activa elegida arriba, se conecta a esa: el servidor trabaja en ella
   const { actual } = useSedeActiva();
@@ -54,6 +55,8 @@ export const ConectarMeta: React.FC<{ incrustado?: boolean }> = ({ incrustado })
   const [sede, setSede] = useState<string>('');
   const [ocupado, setOcupado] = useState<CommunicationChannel | null>(null);
   const [preguntaWa, setPreguntaWa] = useState(false);
+  /** Guía de «Usar el número que ya tengo en WhatsApp Business»: revisar, ver las pantallas de Meta, o pedir ayuda */
+  const [guia, setGuia] = useState<PasoGuia | null>(null);
   const [elegir, setElegir] = useState<{ token: string; paginas: Pagina[]; canal: CommunicationChannel } | null>(null);
   const [numeros, setNumeros] = useState<NumerosPendientes | null>(null);
   /** Los canales conectados de la sede elegida (no los de la sede que muestra el panel) */
@@ -162,8 +165,16 @@ export const ConectarMeta: React.FC<{ incrustado?: boolean }> = ({ incrustado })
       try { await irAWhatsapp(coexistencia, sede || undefined); } catch (e) { fallo(e); setOcupado(null); }
       return;
     }
+    let r: Awaited<ReturnType<typeof abrirRegistroWhatsapp>>;
+    try { r = await abrirRegistroWhatsapp(cfg, coexistencia); } catch (e) {
+      // Si cerró Meta con su app, casi siempre es que Meta no le ofreció conectarla: se le dice qué hacer ahí mismo.
+      // Solo lo que pasa dentro de Meta; un error de Lalan al guardar se muestra tal cual (abajo)
+      // Si Meta no cargó o reportó un error, se muestra ese error tal cual
+      if (coexistencia && e instanceof CerroMeta) setGuia('trabada'); else fallo(e);
+      setOcupado(null);
+      return;
+    }
     try {
-      const r = await abrirRegistroWhatsapp(cfg, coexistencia);
       await listoWhatsapp(await api.post<ResultadoWhatsapp>('/bots/conexion/whatsapp', { ...r, locationId: sede || undefined }));
     } catch (e) { fallo(e); } finally { setOcupado(null); }
   };
@@ -301,13 +312,16 @@ export const ConectarMeta: React.FC<{ incrustado?: boolean }> = ({ incrustado })
             <b className="text-sm block">Un número solo para el salón <span className="text-[0.6875rem] text-emerald-600 font-bold">Recomendado</span></b>
             <span className="text-[0.75rem] text-slate-500">Un chip que no está en ninguna app de WhatsApp. Meta te manda un código por SMS o llamada.</span>
           </button>
-          <button type="button" onClick={() => void whatsapp(true)}
+          <button type="button" onClick={() => { setPreguntaWa(false); setGuia('antes'); }}
             className="w-full text-left p-3 rounded-xl border border-slate-200 dark:border-neutral-700 hover:border-[var(--primary)] cursor-pointer">
             <b className="text-sm block">Usar el número que ya tengo en WhatsApp Business</b>
             <span className="text-[0.75rem] text-slate-500">Sigues usando la app en tu teléfono y Lalan contesta a la vez. Si le escribes a una clienta desde el teléfono, Lalan se aparta de esa conversación. Meta te pide confirmar en la app: acepta compartir tus chats y Lalan trae los de los últimos 6 meses. Ten la app actualizada y abierta.</span>
           </button>
         </div>
       </IOSModal>
+
+      <GuiaCoexistencia paso={guia} nombreSalon={settings.salonName?.trim() || undefined} onCerrar={() => setGuia(null)} onPaso={setGuia}
+        onAbrirMeta={() => { setGuia(null); void whatsapp(true); }} />
 
       <IOSModal isOpen={!!numeros} onClose={() => setNumeros(null)} title="¿Qué número conecto?" subtitle={`Autorizaste varios en Meta. Elige el de ${sedes.find((s) => s.id === numeros?.locationId)?.name ?? 'esta sede'}`} fixedHeight={false}>
         <div className="space-y-3 p-1">

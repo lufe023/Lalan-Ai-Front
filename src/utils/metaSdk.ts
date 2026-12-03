@@ -11,6 +11,10 @@ export interface ConfigMeta {
   /** "Conectar solo Instagram" (Iniciar sesión con Instagram, sin Facebook) está listo en el servidor */
   soloInstagram?: boolean;
   faltanSoloInstagram?: string[];
+  /** Los extras exactos para Meta (los mismos que la vuelta por teléfono). Servidores viejos no los mandan */
+  extrasWhatsapp?: { normal: Record<string, unknown>; coexistencia: Record<string, unknown> };
+  /** Versión del registro de WhatsApp que se le pide a Meta (META_ES_VERSION) */
+  esVersion?: 'v4' | 'v5';
 }
 
 /** Lo que devuelve el registro insertado de WhatsApp. Sin los ids, Lalan busca el número con el permiso */
@@ -55,6 +59,9 @@ function sdk(cfg: ConfigMeta): Promise<any> {
   });
 }
 
+/** La dueña cerró la ventana de Meta sin terminar (no es un error de Lalan ni de Meta) */
+export class CerroMeta extends Error {}
+
 /** Abre el registro insertado de WhatsApp. `coexistencia`: el número sigue en la app WhatsApp Business. */
 export async function abrirRegistroWhatsapp(cfg: ConfigMeta, coexistencia: boolean): Promise<RegistroWhatsapp> {
   const FB = await sdk(cfg);
@@ -68,17 +75,20 @@ export async function abrirRegistroWhatsapp(cfg: ConfigMeta, coexistencia: boole
       if (!/(^|\.)facebook\.com$/.test(new URL(ev.origin).hostname)) return;
       let d: any; try { d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data; } catch { return; }
       if (d?.type !== EVENTO_WA.tipo) return;
-      if (d.event === EVENTO_WA.cancelar) { window.removeEventListener('message', oir); reject(new Error('Se cerró la ventana antes de terminar.')); return; }
+      if (d.event === EVENTO_WA.cancelar) { window.removeEventListener('message', oir); reject(new CerroMeta('Se cerró la ventana antes de terminar.')); return; }
       if (d.event === EVENTO_WA.error) { window.removeEventListener('message', oir); reject(new Error(d.data?.error_message ?? 'Meta reportó un error.')); return; }
-      if (d.data?.waba_id && d.data?.phone_number_id) { ids = { wabaId: String(d.data.waba_id), phoneNumberId: String(d.data.phone_number_id) }; listo(); return; }
+      // v5 manda la cuenta en messaging_account_ids. Con más de una no se adivina: Lalan las busca con el permiso
+      const cuentas: unknown[] = Array.isArray(d.data?.messaging_account_ids) ? d.data.messaging_account_ids : [];
+      const waba = d.data?.waba_id ?? (cuentas.length === 1 ? cuentas[0] : undefined);
+      if (waba && d.data?.phone_number_id) { ids = { wabaId: String(waba), phoneNumberId: String(d.data.phone_number_id) }; listo(); return; }
       // Con la app del teléfono Meta avisa con la cuenta sola: Lalan busca el número con el permiso, sin esperar 8 s
-      if (d.event === EVENTO_WA.terminoConLaApp && d.data?.waba_id) { ids = { wabaId: String(d.data.waba_id) }; listo(); }
+      if (d.event === EVENTO_WA.terminoConLaApp && waba) { ids = { wabaId: String(waba) }; listo(); }
     };
     window.addEventListener('message', oir);
     // El SDK no acepta una función async aquí
     FB.login((r: any) => {
       code = r?.authResponse?.code ?? null;
-      if (!code) { window.removeEventListener('message', oir); reject(new Error('No se completó la conexión.')); return; }
+      if (!code) { window.removeEventListener('message', oir); reject(new CerroMeta('No se completó la conexión.')); return; }
       listo();
       // Si el evento con los ids no llega, Lalan busca el número con el permiso en vez de quedarse esperando
       setTimeout(() => { if (!ids) { window.removeEventListener('message', oir); resolve({ code: code!, coexistencia }); } }, 8000);
@@ -86,7 +96,9 @@ export async function abrirRegistroWhatsapp(cfg: ConfigMeta, coexistencia: boole
       config_id: cfg.whatsappConfigId,
       response_type: 'code',
       override_default_response_type: true,
-      extras: { setup: {}, sessionInfoVersion: '3', ...(coexistencia ? { featureType: 'whatsapp_business_app_onboarding' } : {}) },
+      // Los mismos extras que usa la vuelta por teléfono (los decide el servidor: v4 o v5)
+      extras: cfg.extrasWhatsapp?.[coexistencia ? 'coexistencia' : 'normal']
+        ?? { setup: {}, sessionInfoVersion: '3', ...(coexistencia ? { featureType: 'whatsapp_business_app_onboarding' } : {}) },
     });
   });
 }
