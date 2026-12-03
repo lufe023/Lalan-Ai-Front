@@ -53,6 +53,7 @@ import { SedesDeClienta } from '../components/ui/SedesDeClienta';
 import { compromisosApi, EVENTO_NUEVA_CITA, leerNuevaCita } from '../services/compromisos';
 import { abrirFichaDeClienta } from '../services/abrirFicha';
 import { CalendarioAgenda } from '../components/agenda/CalendarioAgenda';
+import { useConfirmar } from '../components/ui/ModalConfirmar';
 
 /** Lo que se recuerda en este aparato: Agenda en lista o en calendario */
 const CLAVE_VISTA_AGENDA = 'lalan.agenda.vista';
@@ -90,12 +91,16 @@ export const CalendarScreen: React.FC = () => {
     categoriaPorClave,
     especialistas,
     loadEspecialistas,
+    moverCita,
   } = useApp();
+  const { confirmar, modalConfirmar } = useConfirmar();
   useEffect(() => { void loadEspecialistas(); }, [loadEspecialistas]);
   // Quién no viene y quién no trabaja ese día (vacaciones, horario propio)
   const { ausencias, motivo: motivoAusencia } = useAusencias();
   const semanaSalon = useMemo(() => semanaCompleta(settings.horarioSemanal, settings.openingTime, settings.closingTime), [settings.horarioSemanal, settings.openingTime, settings.closingTime]);
-  const { currentUser } = useAuth();
+  const { currentUser, puede } = useAuth();
+  /* Mover citas arrastrándolas: quien gestiona la agenda */
+  const puedeGestionar = puede('agenda.gestionar');
 
   // ── Calendar range info (driven by CascadingRibbonCalendar) ─────────────
   const [currentDateStr, setCurrentDateStr] = useState<string>(() => {
@@ -290,6 +295,68 @@ export const CalendarScreen: React.FC = () => {
     // La lista vuelve al mismo día que se estaba mirando en el calendario
     if (v === 'lista') setIrA({ fecha: new Date(`${currentDateStr}T12:00:00`), vez: Date.now() });
   };
+  /**
+   * Una cita arrastrada en el calendario. Antes de guardar se pregunta, con lo
+   * que importa para decidir: a qué hora queda, con quién, y si esa persona ya
+   * tiene otra cita ahí o no viene ese día. El servidor revisa el horario.
+   */
+  const moverDesdeCalendario = async (c: Appointment, d: { fecha: string; hora: string; staffId?: string }) => {
+    if (new Date(`${d.fecha}T${d.hora}:00`).getTime() <= Date.now()) {
+      showToast?.('Esa hora ya pasó', 'Una cita solo se mueve a una hora que todavía no ha llegado.', 'warning');
+      return;
+    }
+    const staffId = d.staffId ?? c.staffId ?? null;
+    const persona = (especialistas ?? []).find(e => e.id === staffId) ?? null;
+    const nombre = persona?.name ?? (staffId ? c.staffName : 'Sin especialista');
+    const aMin = (h: string) => { const [hh, mm] = h.split(':').map(Number); return hh * 60 + (mm || 0); };
+    const ini = aMin(d.hora); const fin = ini + (c.durationMinutes || 30);
+    const choca = staffId ? appointments.filter(x => x.id !== c.id && x.staffId === staffId && x.date === d.fecha
+      && ['pending', 'confirmed', 'confirmed_by_ai', 'attending'].includes(x.status)
+      && aMin(x.time) < fin && aMin(x.time) + (x.durationMinutes || 30) > ini) : [];
+    const noViene = persona ? estadoDelDia(persona, d.fecha, semanaSalon, ausencias, motivoAusencia) : null;
+    const dia = new Date(`${d.fecha}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+    const si = await confirmar({
+      titulo: `¿Mover la cita de ${c.clientName.split(' ')[0]}?`,
+      mensaje: (
+        <div className="space-y-2 text-left">
+          <p><b>{c.serviceName}</b></p>
+          <p>Antes: {new Date(`${c.date}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}, {hora12(c.time)} con {c.staffId ? c.staffName : 'nadie asignado'}</p>
+          <p>Ahora: <b>{dia}, {hora12(d.hora)}</b> con <b>{nombre}</b></p>
+          {choca.length > 0 && (
+            <p className="text-amber-700 dark:text-amber-400 font-semibold">
+              {nombre.split(' ')[0]} ya tiene a {choca.map(x => `${x.clientName.split(' ')[0]} (${hora12(x.time)})`).join(', ')} a esa hora.
+            </p>
+          )}
+          {noViene && !noViene.trabaja && (
+            <p className="text-amber-700 dark:text-amber-400 font-semibold">{nombre.split(' ')[0]} ese día: {(noViene.detalle ?? 'no viene').toLowerCase()}.</p>
+          )}
+          <p className="text-[0.8125rem] text-slate-500 dark:text-neutral-400">A {persona ? nombre.split(' ')[0] : 'la especialista'} le llega el aviso del cambio. A la clienta no se le escribe: desde la cita puedes mandarle el recordatorio.</p>
+        </div>
+      ),
+      textoConfirmar: 'Sí, moverla',
+      textoCancelar: 'Dejarla como estaba',
+    });
+    if (!si) return;
+    const destino = { fecha: d.fecha, hora: d.hora, ...(d.staffId ? { staffId: d.staffId, staffName: persona?.name } : {}) };
+    try {
+      await moverCita(c.id, destino);
+      showToast?.('Cita movida', `${c.clientName.split(' ')[0]}: ${dia}, ${hora12(d.hora)} con ${nombre.split(' ')[0]}.`, 'success');
+    } catch (e: any) {
+      const motivo = e?.message ?? 'No se pudo mover. Inténtalo de nuevo.';
+      // Fuera de horario: la dueña o la administración pueden dejarla como turno especial
+      if (puedeForzarHorario && /horario|cerrad|atiende|trabaja/i.test(motivo)) {
+        const igual = await confirmar({ titulo: 'Queda fuera del horario', mensaje: `${motivo} ¿La mueves igual como turno especial?`, textoConfirmar: 'Moverla igual', textoCancelar: 'No' });
+        if (!igual) return;
+        try {
+          await moverCita(c.id, { ...destino, fueraDeHorario: true });
+          showToast?.('Cita movida', `${c.clientName.split(' ')[0]}: ${dia}, ${hora12(d.hora)} (fuera de horario).`, 'success');
+        } catch (e2: any) { showToast?.('No se pudo mover', e2?.message ?? 'Inténtalo de nuevo.', 'warning'); }
+        return;
+      }
+      showToast?.('No se pudo mover', motivo, 'warning');
+    }
+  };
+
   /** Un hueco del calendario: «Nueva cita» con ese día, esa hora y esa especialista */
   const agendarEnHueco = ({ fecha, hora, staffId }: { fecha: string; hora: string; staffId?: string }) => {
     setCurrentDateStr(fecha);
@@ -484,6 +551,7 @@ export const CalendarScreen: React.FC = () => {
 
   return (
     <div id="calendar-screen" className="flex-1 w-full h-full flex flex-col overflow-hidden">
+      {modalConfirmar}
       <IOSHeader
         title="Agenda"
         subtitle={`${appointments.length} citas en total`}
@@ -523,6 +591,7 @@ export const CalendarScreen: React.FC = () => {
             estadoDe={(e, f) => estadoDelDia(e, f, semanaSalon, ausencias, motivoAusencia)}
             onAbrir={setActiveAppointment}
             onNueva={agendarEnHueco}
+            onMover={puedeGestionar ? moverDesdeCalendario : undefined}
             extra={<>
               {/* El filtro de categoría que se eligió en la lista: se ve y se quita aquí mismo */}
               {selectedCategory !== 'all' && (() => {

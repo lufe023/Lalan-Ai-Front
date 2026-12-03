@@ -34,6 +34,24 @@ export const DIAS_NOVEDAD = 30;
 
 export const NOVEDADES: Novedad[] = [
   {
+    id: 'agenda-mover-citas',
+    fecha: '2026-12-03',
+    titulo: 'Mueve las citas arrastrándolas',
+    texto: 'En la Agenda como calendario, toca «Mover citas» y arrastra una cita a otra hora, otro día u otra especialista.',
+    puntos: [
+      'Antes de guardar te dice si esa especialista ya tiene a alguien o no viene ese día',
+      'A la especialista le llega el aviso del cambio',
+      'Las que ya pasaron o ya se atendieron se quedan quietas',
+    ],
+    imagen: { pc: '/novedades/agenda-mover-pc.webp', movil: '/novedades/agenda-mover-movil.webp', alt: 'Una cita arrastrada a otra especialista en la Agenda' },
+    pantalla: 'calendar',
+    boton: 'Llévame a la Agenda',
+    preparar: () => {
+      try { localStorage.setItem('lalan.agenda.vista', 'calendario'); } catch { /* sin almacenamiento: abre en lista */ }
+      window.dispatchEvent(new Event('lalan:agenda-vista'));
+    },
+  },
+  {
     id: 'agenda-calendario',
     fecha: '2026-12-03',
     titulo: 'Tu agenda, ahora como calendario',

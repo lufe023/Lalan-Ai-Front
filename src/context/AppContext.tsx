@@ -370,6 +370,8 @@ interface AppContextType {
   preguntar: (c: Consulta) => Promise<string | null>;
   consulta: (Consulta & { responder: (id: string | null) => void }) | null;
   deleteAppointment: (id: string) => Promise<void>;
+  /** Mover una cita a otro día, hora o especialista (la vista calendario, al arrastrarla) */
+  moverCita: (id: string, destino: { fecha: string; hora: string; staffId?: string; staffName?: string; fueraDeHorario?: boolean }) => Promise<Appointment>;
   conversations: Conversation[];
   activeConversationId: string | null;
   setActiveConversationId: (id: string | null) => void;
@@ -1700,6 +1702,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteAppointment = useCallback(async (id: string) => {
     await api.delete(`/appointments/${id}`);
     setAppointments(a => a.filter(x => x.id !== id));
+  }, []);
+
+  /* El servidor revisa que la cita siga cabiendo en el horario (del salón y de
+     la especialista) y le avisa a la especialista del cambio */
+  const moverCita = useCallback(async (id: string, d: { fecha: string; hora: string; staffId?: string; staffName?: string; fueraDeHorario?: boolean }) => {
+    const res = await api.patch<any>(`/appointments/${id}`, {
+      startsAt: `${d.fecha}T${d.hora}:00`,
+      ...(d.staffId ? { staffId: d.staffId, staffName: d.staffName } : {}),
+      ...(d.fueraDeHorario ? { fueraDeHorario: true } : {}),
+    });
+    const cita = mapApiAppointment(res);
+    setAppointments(a => a.map(x => (x.id === id ? { ...x, ...cita } : x)));
+    return cita;
   }, []);
 
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
@@ -3193,7 +3208,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       services, addService, updateService, deleteService, toggleServiceAi, copiarServicio, ponerEspecialistasServicio, guardarServiciosDeEspecialista, preciosServicioEnSedes, preciosProductoEnSedes,
       ponerFotoServicio, quitarFotoServicio, ponerFotoProducto, quitarFotoProducto, galeriaServicio, galeriaProducto,
       products, addProduct, updateProduct, deleteProduct, usarPrecioDelSalon, toggleProductAi,
-      appointments, addAppointment, updateAppointmentStatus, confirmarCita, registrarAdelanto, adelantoNoLlego, deleteAppointment,
+      appointments, addAppointment, updateAppointmentStatus, confirmarCita, registrarAdelanto, adelantoNoLlego, deleteAppointment, moverCita,
       preguntar, consulta,
       conversations, activeConversationId, setActiveConversationId, marcarLeida,
       avisosAtencion, abrirConversacion, descartarAviso,
