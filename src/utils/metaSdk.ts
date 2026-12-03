@@ -59,6 +59,9 @@ function sdk(cfg: ConfigMeta): Promise<any> {
   });
 }
 
+/** La dueña cerró la ventana de Meta sin terminar (no es un error de Lalan ni de Meta) */
+export class CerroMeta extends Error {}
+
 /** Abre el registro insertado de WhatsApp. `coexistencia`: el número sigue en la app WhatsApp Business. */
 export async function abrirRegistroWhatsapp(cfg: ConfigMeta, coexistencia: boolean): Promise<RegistroWhatsapp> {
   const FB = await sdk(cfg);
@@ -72,7 +75,7 @@ export async function abrirRegistroWhatsapp(cfg: ConfigMeta, coexistencia: boole
       if (!/(^|\.)facebook\.com$/.test(new URL(ev.origin).hostname)) return;
       let d: any; try { d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data; } catch { return; }
       if (d?.type !== EVENTO_WA.tipo) return;
-      if (d.event === EVENTO_WA.cancelar) { window.removeEventListener('message', oir); reject(new Error('Se cerró la ventana antes de terminar.')); return; }
+      if (d.event === EVENTO_WA.cancelar) { window.removeEventListener('message', oir); reject(new CerroMeta('Se cerró la ventana antes de terminar.')); return; }
       if (d.event === EVENTO_WA.error) { window.removeEventListener('message', oir); reject(new Error(d.data?.error_message ?? 'Meta reportó un error.')); return; }
       // v5 manda la cuenta en messaging_account_ids. Con más de una no se adivina: Lalan las busca con el permiso
       const cuentas: unknown[] = Array.isArray(d.data?.messaging_account_ids) ? d.data.messaging_account_ids : [];
@@ -85,7 +88,7 @@ export async function abrirRegistroWhatsapp(cfg: ConfigMeta, coexistencia: boole
     // El SDK no acepta una función async aquí
     FB.login((r: any) => {
       code = r?.authResponse?.code ?? null;
-      if (!code) { window.removeEventListener('message', oir); reject(new Error('No se completó la conexión.')); return; }
+      if (!code) { window.removeEventListener('message', oir); reject(new CerroMeta('No se completó la conexión.')); return; }
       listo();
       // Si el evento con los ids no llega, Lalan busca el número con el permiso en vez de quedarse esperando
       setTimeout(() => { if (!ids) { window.removeEventListener('message', oir); resolve({ code: code!, coexistencia }); } }, 8000);

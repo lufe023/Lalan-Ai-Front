@@ -6,7 +6,7 @@ import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { useSedeActiva } from '../../context/SedeActivaContext';
 import { IOSModal } from '../ui/IOSModal';
-import { abrirLoginPaginas, abrirRegistroWhatsapp, type ConfigMeta } from '../../utils/metaSdk';
+import { abrirLoginPaginas, abrirRegistroWhatsapp, CerroMeta, type ConfigMeta } from '../../utils/metaSdk';
 import { conectarSoloInstagram } from '../../utils/instagramLogin';
 import { irAFacebook, irAWhatsapp, necesitaRedireccion, tomarNumeros, tomarPendientes, type NumerosPendientes, type ResultadoWhatsapp } from '../../utils/facebookLogin';
 import type { CommunicationChannel } from '../../types';
@@ -169,7 +169,8 @@ export const ConectarMeta: React.FC<{ incrustado?: boolean }> = ({ incrustado })
     try { r = await abrirRegistroWhatsapp(cfg, coexistencia); } catch (e) {
       // Si cerró Meta con su app, casi siempre es que Meta no le ofreció conectarla: se le dice qué hacer ahí mismo.
       // Solo lo que pasa dentro de Meta; un error de Lalan al guardar se muestra tal cual (abajo)
-      if (coexistencia) setGuia('trabada'); else fallo(e);
+      // Si Meta no cargó o reportó un error, se muestra ese error tal cual
+      if (coexistencia && e instanceof CerroMeta) setGuia('trabada'); else fallo(e);
       setOcupado(null);
       return;
     }
