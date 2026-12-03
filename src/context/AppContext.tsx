@@ -860,12 +860,16 @@ function citasDetras(todas: Appointment[], cita: Appointment): Appointment[] {
   }
 }
 
+const diaLocal = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 export function mapApiAppointment(a: any): Appointment {
   const startsAt = new Date(a.startsAt);
   return {
     id: a.id, clientId: a.clientId, clientName: a.clientName, clientPhone: a.clientPhone,
     serviceId: a.serviceId ?? '', serviceName: a.serviceName, serviceCategory: a.serviceCategory,
-    date: startsAt.toISOString().slice(0, 10), time: startsAt.toTimeString().slice(0, 5),
+    // El día en la hora de aquí, igual que la hora: en UTC una cita de las 8 p. m. caía al día siguiente
+    date: diaLocal(startsAt), time: startsAt.toTimeString().slice(0, 5),
     durationMinutes: a.durationMinutes, bufferMinutes: a.bufferMinutes,
     price: Number(a.price), currencyCode: a.currencyCode, selectedPriceTierName: a.selectedPriceTierName,
     depositPaid: Number(a.depositPaid ?? 0), staffName: a.staffName,
@@ -1542,7 +1546,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       serviceCategory: data.serviceCategory,
       staffId: data.staffId || undefined,
       staffName: data.staffName,
-      startsAt: data.startsAt ?? `${data.date ?? (data as any).date}T${data.time ?? (data as any).time}:00`,
+      startsAt: data.startsAt ?? new Date(`${data.date ?? (data as any).date}T${data.time ?? (data as any).time}:00`).toISOString(),
       durationMinutes: data.durationMinutes,
       price: data.price,
       currencyCode: data.currencyCode || undefined,
@@ -1708,7 +1712,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
      la especialista) y le avisa a la especialista del cambio */
   const moverCita = useCallback(async (id: string, d: { fecha: string; hora: string; staffId?: string; staffName?: string; fueraDeHorario?: boolean }) => {
     const res = await api.patch<any>(`/appointments/${id}`, {
-      startsAt: `${d.fecha}T${d.hora}:00`,
+      // Con la zona de quien la mueve: «10:00» sin zona el servidor lo lee en UTC
+      startsAt: new Date(`${d.fecha}T${d.hora}:00`).toISOString(),
       ...(d.staffId ? { staffId: d.staffId, staffName: d.staffName } : {}),
       ...(d.fueraDeHorario ? { fueraDeHorario: true } : {}),
     });

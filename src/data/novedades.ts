@@ -41,7 +41,7 @@ export const NOVEDADES: Novedad[] = [
     puntos: [
       'Antes de guardar te dice si esa especialista ya tiene a alguien o no viene ese día',
       'A la especialista le llega el aviso del cambio',
-      'Las que ya pasaron o ya se atendieron se quedan quietas',
+      'Una cita que pasó sin atenderse la mueves a una hora que venga',
     ],
     imagen: { pc: '/novedades/agenda-mover-pc.webp', movil: '/novedades/agenda-mover-movil.webp', alt: 'Una cita arrastrada a otra especialista en la Agenda' },
     pantalla: 'calendar',
