@@ -877,6 +877,7 @@ export function mapApiAppointment(a: any): Appointment {
     confirmadaPor: a.confirmadaPor ?? null,
     fueraDeHorario: !!a.fueraDeHorario,
     staffId: a.staffId ?? null,
+    locationId: a.locationId ?? null,
     cambioEspecialistaDe: a.cambioEspecialistaDe ?? null, cambioRespuesta: a.cambioRespuesta ?? null,
     domicilio: a.domicilio ?? null,
     trasladoPrecio: Number(a.trasladoPrecio ?? 0),

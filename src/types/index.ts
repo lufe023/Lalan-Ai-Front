@@ -298,6 +298,8 @@ export interface Appointment {
   staffName: string;
   /** La especialista enlazada (si se eligió de la plantilla) */
   staffId?: string | null;
+  /** La sede de la cita: la vista calendario filtra por ella */
+  locationId?: string | null;
   status: AppointmentStatus;
   /** Por dónde se contacta; 'vitrina' = la clienta reservó sola en la Vitrina */
   channel: CommunicationChannel | 'vitrina';
