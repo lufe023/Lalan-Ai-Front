@@ -60,7 +60,7 @@ export const GuiaCoexistencia: React.FC<{
   const enTelefono = !!window.matchMedia?.('(pointer: coarse)').matches;
   const todas = marcadas.every(Boolean);
 
-  const ayuda = soporte.wa(`Hola, quiero que me ayuden a conectar mi WhatsApp Business a Lalan${nombreSalon ? ` (salón ${nombreSalon})` : ''}. ${paso === 'trabada' ? 'Meta no me ofreció conectar mi app.' : ''}`.trim());
+  const ayuda = soporte.wa(`Hola, quiero que me ayuden a conectar mi WhatsApp Business a Lalan${nombreSalon ? ` (salón ${nombreSalon})` : ''}. ${paso === 'trabada' ? 'Se cerró Meta sin conectar mi app.' : ''}`.trim());
   const BotonAyuda = ({ texto }: { texto: string }) => (
     <a href={ayuda} target="_blank" rel="noopener" data-medir="Coexistencia: pedir ayuda"
       className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-neutral-700 text-xs font-bold text-slate-700 dark:text-neutral-200 hover:border-[var(--primary)] cursor-pointer">
@@ -68,8 +68,8 @@ export const GuiaCoexistencia: React.FC<{
     </a>
   );
 
-  const titulo = paso === 'antes' ? 'Antes de empezar' : paso === 'meta' ? 'Lo que vas a ver en Meta' : 'Meta no te ofreció tu app';
-  const subtitulo = paso === 'antes' ? 'Paso 1 de 2 · 1 minuto' : paso === 'meta' ? 'Paso 2 de 2 · unos 4 minutos' : 'No es algo que hiciste mal';
+  const titulo = paso === 'antes' ? 'Antes de empezar' : paso === 'meta' ? 'Lo que vas a ver en Meta' : 'Se cerró Meta sin conectar';
+  const subtitulo = paso === 'antes' ? 'Paso 1 de 2 · 1 minuto' : paso === 'meta' ? 'Paso 2 de 2 · unos 4 minutos' : 'Tu WhatsApp sigue igual que antes';
 
   return (
     <IOSModal isOpen={!!paso} onClose={onCerrar} title={titulo} subtitle={subtitulo} fixedHeight={false}>
@@ -132,7 +132,7 @@ export const GuiaCoexistencia: React.FC<{
       {paso === 'trabada' && (
         <div className="space-y-3 p-1" data-guia="coexistencia-trabada">
           <p className="text-[0.8125rem] text-slate-700 dark:text-neutral-200">
-            Si Meta solo te dejó agregar un número nuevo, es Meta quien decide no ofrecer tu app WhatsApp Business. Lalan no puede saltar esa pantalla.
+            Si la cerraste porque Meta solo te dejó agregar un número nuevo: es Meta quien decide no ofrecer tu app WhatsApp Business. Lalan no puede saltar esa pantalla.
           </p>
           <div className="p-3 rounded-xl bg-slate-50 dark:bg-neutral-800/60 text-[0.75rem] text-slate-600 dark:text-neutral-300 space-y-1">
             <b className="block text-slate-900 dark:text-white">Si pusiste un código</b>
@@ -141,7 +141,7 @@ export const GuiaCoexistencia: React.FC<{
           <BotonAyuda texto="Que el equipo de Lalan lo haga conmigo" />
           <button type="button" onClick={() => onPaso('antes')}
             className="w-full px-3 py-2.5 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-white cursor-pointer">
-            Lo cerré sin querer, intentar otra vez
+            Intentar otra vez
           </button>
         </div>
       )}
