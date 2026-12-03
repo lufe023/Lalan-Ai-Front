@@ -21,6 +21,8 @@ import {
   AlertCircle,
   ChevronRight,
   Car,
+  List,
+  CalendarDays,
 } from 'lucide-react';
 import { useDinero } from '../hooks/useDinero';
 import { useApp } from '../context/AppContext';
@@ -50,6 +52,14 @@ import { cabeEn, estadoDelDia, minutosTrasCierre, ratos, turnosParaAgendar } fro
 import { SedesDeClienta } from '../components/ui/SedesDeClienta';
 import { compromisosApi, EVENTO_NUEVA_CITA, leerNuevaCita } from '../services/compromisos';
 import { abrirFichaDeClienta } from '../services/abrirFicha';
+import { CalendarioAgenda } from '../components/agenda/CalendarioAgenda';
+
+/** Lo que se recuerda en este aparato: Agenda en lista o en calendario */
+const CLAVE_VISTA_AGENDA = 'lalan.agenda.vista';
+type VistaAgenda = 'lista' | 'calendario';
+const leerVistaAgenda = (): VistaAgenda => {
+  try { return localStorage.getItem(CLAVE_VISTA_AGENDA) === 'calendario' ? 'calendario' : 'lista'; } catch { return 'lista'; }
+};
 
 /** Cuántas clientas se sugieren mientras se escribe su nombre */
 const CLIENTAS_SUGERIDAS = 6;
@@ -93,6 +103,14 @@ export const CalendarScreen: React.FC = () => {
     return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
   });
   const [calendarGranularity, setCalendarGranularity] = useState<CalendarGranularity>('days');
+  /* Lista (la de siempre) o calendario (días en columnas, como Google Calendar) */
+  const [vistaAgenda, setVistaAgenda] = useState<VistaAgenda>(leerVistaAgenda);
+  // Una novedad («Llévame a la Agenda») pidió otra vista con la Agenda ya abierta
+  useEffect(() => {
+    const otra = () => setVistaAgenda(leerVistaAgenda());
+    window.addEventListener('lalan:agenda-vista', otra);
+    return () => window.removeEventListener('lalan:agenda-vista', otra);
+  }, []);
 
   // ── UI State ─────────────────────────────────────────────────────────────
   const [selectedCategory, setSelectedCategory] = useState<ServiceCategory | 'all'>('all');
@@ -264,6 +282,21 @@ export const CalendarScreen: React.FC = () => {
     setSelectedClientId(clientId);
     const cl = clients.find(c => c.id === clientId);
     if (cl) { setNewClientName(cl.name); setNewClientPhone(cl.phone); setNewChannel(cl.preferredChannel); }
+  };
+
+  const cambiarVistaAgenda = (v: VistaAgenda) => {
+    setVistaAgenda(v);
+    try { localStorage.setItem(CLAVE_VISTA_AGENDA, v); } catch { /* sin almacenamiento */ }
+    // La lista vuelve al mismo día que se estaba mirando en el calendario
+    if (v === 'lista') setIrA({ fecha: new Date(`${currentDateStr}T12:00:00`), vez: Date.now() });
+  };
+  /** Un hueco del calendario: «Nueva cita» con ese día, esa hora y esa especialista */
+  const agendarEnHueco = ({ fecha, hora, staffId }: { fecha: string; hora: string; staffId?: string }) => {
+    setCurrentDateStr(fecha);
+    setNewTime(hora);
+    setNewStaff(staffId ?? '');
+    setErrorAlAgendar(null);
+    setShowNewAptModal(true);
   };
 
   /* «Agendar cita» desde un chat (lo que Lalan vio pendiente): «Nueva cita»
@@ -455,17 +488,79 @@ export const CalendarScreen: React.FC = () => {
         title="Agenda"
         subtitle={`${appointments.length} citas en total`}
         rightAction={
-          <button
-            onClick={() => setShowNewAptModal(true)}
-            data-guia="nueva-cita" aria-label="Nueva cita"
-            className="w-8 h-8 rounded-full bg-[var(--primary)] text-white flex items-center justify-center shadow-sm ios-touch cursor-pointer hover:opacity-90 transition"
-          >
-            <Plus className="w-4 h-4 stroke-[2.5]" />
-          </button>
+          <div className="flex items-center gap-2">
+            <div className="flex p-0.5 rounded-full bg-slate-100 dark:bg-neutral-800" role="tablist" aria-label="Ver la agenda como">
+              {([['lista', List, 'Lista'], ['calendario', CalendarDays, 'Calendario']] as const).map(([id, Icono, texto]) => (
+                <button key={id} type="button" role="tab" aria-selected={vistaAgenda === id} aria-label={texto} title={texto}
+                  onClick={() => cambiarVistaAgenda(id)}
+                  className={`h-7 px-2 sm:px-2.5 rounded-full flex items-center gap-1 text-[0.75rem] font-bold transition ios-touch cursor-pointer ${
+                    vistaAgenda === id ? 'bg-white dark:bg-neutral-900 text-[var(--primary)] shadow-xs' : 'text-slate-500 dark:text-neutral-400'
+                  }`}>
+                  <Icono className="w-4 h-4" />
+                  <span className="hidden sm:inline">{texto}</span>
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={() => setShowNewAptModal(true)}
+              data-guia="nueva-cita" aria-label="Nueva cita"
+              className="w-8 h-8 rounded-full bg-[var(--primary)] text-white flex items-center justify-center shadow-sm ios-touch cursor-pointer hover:opacity-90 transition"
+            >
+              <Plus className="w-4 h-4 stroke-[2.5]" />
+            </button>
+          </div>
         }
       />
 
       <PageContent className="space-y-3">
+        {vistaAgenda === 'calendario' ? (
+          <CalendarioAgenda
+            citas={appointments.filter(a => selectedCategory === 'all' || a.serviceCategory === selectedCategory)}
+            fecha={currentDateStr}
+            onFecha={setCurrentDateStr}
+            especialistas={especialistas ?? []}
+            semanaSalon={semanaSalon}
+            estadoDe={(e, f) => estadoDelDia(e, f, semanaSalon, ausencias, motivoAusencia)}
+            onAbrir={setActiveAppointment}
+            onNueva={agendarEnHueco}
+            extra={<>
+              {/* El filtro de categoría que se eligió en la lista: se ve y se quita aquí mismo */}
+              {selectedCategory !== 'all' && (() => {
+                const cat = categoriaPorClave('service', selectedCategory);
+                return (
+                  <button type="button" onClick={() => setSelectedCategory('all')} aria-label="Quitar el filtro de categoría"
+                    className="px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap ios-touch cursor-pointer shrink-0 flex items-center gap-1 bg-slate-900 dark:bg-white text-white dark:text-slate-900">
+                    {`${cat?.icon ?? ''} ${cat?.name ?? selectedCategory}`.trim()} <X className="w-3.5 h-3.5" />
+                  </button>
+                );
+              })()}
+              <button type="button" onClick={() => setVerPendientes(true)}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap ios-touch cursor-pointer shrink-0 ${
+                  totalPendientes
+                    ? 'bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800'
+                    : 'bg-white dark:bg-neutral-900 text-slate-500 border border-slate-200/80 dark:border-neutral-800'
+                }`}>
+                ⏳ Pendientes{totalPendientes ? ` ${totalPendientes}` : ''}
+              </button>
+              {!!recordatorios.lista?.length && (
+                <button type="button" onClick={() => { recordatorios.recargar(); setVerRecordatorios(true); }}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap ios-touch cursor-pointer shrink-0 ${
+                    recordatorios.porRecordar
+                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800'
+                      : 'bg-white dark:bg-neutral-900 text-slate-500 border border-slate-200/80 dark:border-neutral-800'
+                  }`}>
+                  💬 Recordar{recordatorios.porRecordar ? ` ${recordatorios.porRecordar}` : ''}
+                </button>
+              )}
+              {aDomicilio && (
+                <button type="button" onClick={() => setVerRuta(true)}
+                  className="px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap ios-touch cursor-pointer shrink-0 bg-sky-50 text-sky-800 border border-sky-200 dark:bg-sky-950 dark:text-sky-300 dark:border-sky-900">
+                  🚗 Ruta del día
+                </button>
+              )}
+            </>}
+          />
+        ) : (
         <CascadingRibbonCalendar
           key={irA?.vez ?? 'calendario'}
           initialDate={irA?.fecha}
@@ -631,6 +726,7 @@ export const CalendarScreen: React.FC = () => {
             );
           }}
         </CascadingRibbonCalendar>
+        )}
       </PageContent>
 
       {/* ── Appointment Detail Modal ──────────────────────────────────────── */}

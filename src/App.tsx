@@ -64,6 +64,7 @@ import { BuscadorOpciones } from './components/ui/BuscadorOpciones';
 import { PWAInstallBanner } from './components/ui/PWAInstallBanner';
 import { PedirNotificaciones } from './components/ui/PedirNotificaciones';
 import { PWAUpdateNotification } from './components/ui/PWAUpdateNotification';
+import { Novedades } from './components/ui/Novedades';
 import type { ScreenName } from './context/AppContext';
 
 /** El panel de plataforma abre la app con ?calor=app&pantalla=… para ver su mapa de calor */
@@ -241,6 +242,8 @@ const MainAppContent: React.FC = () => {
             <GuiaEnCurso />
             {/* La Bienvenida: configurar el salón paso a paso (se abre sola la primera vez) */}
             <Bienvenida />
+            {/* Lo nuevo: una muestra y «Llévame» a donde está (una vez por persona) */}
+            <Novedades />
             {MODO_GRABAR && currentUser?.role === 'super_admin' && <GrabadorRuta />}
             {MODO_CALOR && currentUser?.role === 'super_admin' && <CalorApp key={currentScreen} {...MODO_CALOR} pantalla={currentScreen} />}
 
