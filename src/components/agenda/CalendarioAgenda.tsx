@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, Car } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, Car, Move, Check } from 'lucide-react';
 import type { Appointment, DiaDeHorario } from '../../types';
 import type { SalonStaff } from '../../context/AppContext';
 import { useSedes } from '../../hooks/useSedes';
@@ -18,6 +18,8 @@ import { trabajaEn } from '../../utils/quienHace';
  *   un día, esa especialista ya puestos.
  * - Las horas en que el salón no abre se ven rayadas; la línea roja es ahora.
  * - Con varias sedes se elige una: nada se mezcla entre sedes.
+ * - «Mover citas»: se arrastra una cita a otra hora, otro día o (en la vista
+ *   de un día) otra especialista. Quien la recibe confirma antes de guardar.
  */
 
 export type VistaCalendario = 'dia' | 'tres' | 'semana';
@@ -36,6 +38,15 @@ const ANCHO_MIN_COLUMNA = 132;
 /** El ancho del teléfono: ahí arranca en 3 días, como Google Calendar */
 const ANCHO_TELEFONO = 640;
 const SIN_ASIGNAR = '__sin__';
+/** Al arrastrar, la hora salta de 15 en 15 minutos */
+const PASO_ARRASTRE_MIN = 15;
+/** Cuánto hay que mover el dedo para que sea arrastre y no toque */
+const UMBRAL_ARRASTRE_PX = 6;
+/** Cerca del borde de arriba o de abajo, la cuadrícula se desliza sola */
+const BORDE_DESLIZAR_PX = 40;
+const PASO_DESLIZAR_PX = 12;
+/** Las que todavía se pueden mover (las atendidas, completadas o canceladas no) */
+const ESTADOS_MOVIBLES = ['pending', 'confirmed', 'confirmed_by_ai'];
 
 /** Colores de las especialistas: distintos entre sí y legibles en claro y oscuro */
 const PALETA = ['#8b5cf6', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#6366f1', '#14b8a6', '#ef4444', '#84cc16', '#f97316'];
@@ -102,12 +113,14 @@ interface Props {
   estadoDe?: (e: SalonStaff, fecha: string) => { trabaja: boolean; detalle?: string };
   onAbrir: (cita: Appointment) => void;
   onNueva: (p: { fecha: string; hora: string; staffId?: string }) => void;
+  /** Arrastrar una cita a otro sitio. Sin esto no sale «Mover citas» (quien no gestiona la agenda) */
+  onMover?: (cita: Appointment, destino: { fecha: string; hora: string; staffId?: string }) => void;
   /** Lo que va al lado de los filtros (pendientes, recordar) */
   extra?: React.ReactNode;
 }
 
 export const CalendarioAgenda: React.FC<Props> = ({
-  citas, fecha, onFecha, especialistas, semanaSalon, estadoDe, onAbrir, onNueva, extra,
+  citas, fecha, onFecha, especialistas, semanaSalon, estadoDe, onAbrir, onNueva, onMover, extra,
 }) => {
   const [vista, setVista] = useState<VistaCalendario>(leerVista);
   const cambiarVista = (v: VistaCalendario) => {
@@ -230,6 +243,62 @@ export const CalendarioAgenda: React.FC<Props> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vista, fecha]);
 
+  // ── Mover citas: el modo, y la cita que se está arrastrando ─────────
+  const [moviendo, setMoviendo] = useState(false);
+  const columnasRef = useRef<(HTMLDivElement | null)[]>([]);
+  const [arrastre, setArrastre] = useState<{
+    cita: Appointment; x0: number; y0: number; offsetMin: number; movido: boolean;
+    destino: { col: number; min: number } | null;
+  } | null>(null);
+  const sePuedeMover = (c: Appointment) => ESTADOS_MOVIBLES.includes(c.status)
+    && new Date(`${c.date}T${c.time}:00`).getTime() > ahora.getTime();
+
+  const destinoEn = (x: number, yPx: number, offsetMin: number, dur: number) => {
+    const col = columnasRef.current.findIndex(el => {
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      return x >= r.left && x < r.right;
+    });
+    const el = columnasRef.current[col];
+    if (col < 0 || !el || columnas[col]?.clave === SIN_ASIGNAR) return null;
+    const r = el.getBoundingClientRect();
+    const crudo = horaIni * 60 + ((yPx - r.top) / PX_HORA) * 60 - offsetMin;
+    const min = Math.round(crudo / PASO_ARRASTRE_MIN) * PASO_ARRASTRE_MIN;
+    return { col, min: Math.max(horaIni * 60, Math.min(min, horaFin * 60 - Math.min(dur, 60))) };
+  };
+
+  const empezarArrastre = (c: Appointment, e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!moviendo || !sePuedeMover(c)) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setArrastre({ cita: c, x0: e.clientX, y0: e.clientY, offsetMin: ((e.clientY - r.top) / PX_HORA) * 60, movido: false, destino: null });
+  };
+  const seguirArrastre = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!arrastre) return;
+    const movido = arrastre.movido || Math.hypot(e.clientX - arrastre.x0, e.clientY - arrastre.y0) > UMBRAL_ARRASTRE_PX;
+    if (!movido) return;
+    // Cerca del borde, la cuadrícula baja o sube sola
+    const caja = cuerpo.current?.getBoundingClientRect();
+    if (caja && cuerpo.current) {
+      if (e.clientY < caja.top + BORDE_DESLIZAR_PX) cuerpo.current.scrollTop -= PASO_DESLIZAR_PX;
+      else if (e.clientY > caja.bottom - BORDE_DESLIZAR_PX) cuerpo.current.scrollTop += PASO_DESLIZAR_PX;
+    }
+    const destino = destinoEn(e.clientX, e.clientY, arrastre.offsetMin, arrastre.cita.durationMinutes || 30);
+    setArrastre({ ...arrastre, movido, destino });
+  };
+  const soltarArrastre = () => {
+    if (!arrastre) return;
+    const { cita, movido, destino } = arrastre;
+    setArrastre(null);
+    if (!movido) { onAbrir(cita); return; }
+    if (!destino || !onMover) return;
+    const col = columnas[destino.col];
+    const hora = hhmmDe(destino.min);
+    const staffId = porEspecialista ? col.staffId : undefined;
+    if (col.fecha === cita.date && hora === cita.time && (staffId === undefined || staffId === cita.staffId)) return;
+    onMover(cita, { fecha: col.fecha, hora, ...(staffId && staffId !== cita.staffId ? { staffId } : {}) });
+  };
+
   const paso = vista === 'semana' ? 7 : vista === 'tres' ? 3 : 1;
   const titulo = (() => {
     const a = fechaDe(dias[0]); const b = fechaDe(dias[dias.length - 1]);
@@ -270,7 +339,15 @@ export const CalendarioAgenda: React.FC<Props> = ({
           </button>
         </div>
         <h3 className="order-first sm:order-none w-full sm:w-auto sm:flex-1 text-base font-bold text-slate-900 dark:text-white capitalize min-w-0 truncate px-1 sm:px-0">{titulo}</h3>
-        <div className="ml-auto sm:ml-0 flex p-0.5 rounded-full bg-slate-100 dark:bg-neutral-800" role="tablist" aria-label="Vista">
+        {onMover && (
+          <button type="button" onClick={() => { setMoviendo(m => !m); setArrastre(null); }} aria-pressed={moviendo}
+            className={`ml-auto sm:ml-0 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap flex items-center gap-1.5 ios-touch cursor-pointer border ${
+              moviendo ? 'bg-[var(--primary)] text-white border-transparent' : 'border-slate-200 dark:border-neutral-700 text-slate-700 dark:text-neutral-200 hover:bg-slate-50 dark:hover:bg-neutral-800'
+            }`}>
+            {moviendo ? <><Check className="w-3.5 h-3.5" />Listo</> : <><Move className="w-3.5 h-3.5" />Mover citas</>}
+          </button>
+        )}
+        <div className={`${onMover ? '' : 'ml-auto sm:ml-0 '}flex p-0.5 rounded-full bg-slate-100 dark:bg-neutral-800`} role="tablist" aria-label="Vista">
           {opcionesVista.map(o => (
             <button key={o.id} type="button" role="tab" aria-selected={vista === o.id} onClick={() => cambiarVista(o.id)}
               className={`px-2.5 sm:px-3 py-1 rounded-full text-[0.75rem] font-bold whitespace-nowrap transition ios-touch cursor-pointer ${
@@ -308,6 +385,13 @@ export const CalendarioAgenda: React.FC<Props> = ({
           );
         })}
       </div>
+
+      {moviendo && (
+        <div className="mx-3 mb-2 px-3 py-2 rounded-2xl bg-[var(--primary)]/10 text-[0.8125rem] text-slate-800 dark:text-neutral-100">
+          <span className="font-bold">Arrastra una cita</span> a otra hora{porEspecialista ? ' o a otra especialista' : ' o a otro día'}. Antes de guardar te pregunto.
+          <span className="block text-[0.75rem] text-slate-500 dark:text-neutral-400">Las que ya pasaron, las que se están atendiendo y las completadas no se mueven.</span>
+        </div>
+      )}
 
       {/* ── La cuadrícula ─────────────────────────────────────────────── */}
       <div className="overflow-x-auto border-t border-slate-100 dark:border-neutral-800">
@@ -350,6 +434,13 @@ export const CalendarioAgenda: React.FC<Props> = ({
             <div className="flex relative" style={{ height: altoTotal }}>
               {/* Las horas a la izquierda */}
               <div className="w-[52px] shrink-0 relative">
+                {/* La hora de ahora, junto a la línea roja: así se entiende qué es */}
+                {dias.includes(hoy) && minAhora >= horaIni * 60 && minAhora <= horaFin * 60 && (
+                  <span className="absolute right-0.5 z-20 -translate-y-1/2 px-1 py-px rounded-md bg-rose-500 text-white text-[0.625rem] font-bold whitespace-nowrap"
+                    style={{ top: y(minAhora) }} title="La hora de ahora">
+                    {hora12(`${ahora.getHours()}:${ahora.getMinutes()}`).replace(/\s?[ap]\. m\./, '')}
+                  </span>
+                )}
                 {horas.map((h, i) => i > 0 && (
                   <span key={h} className="absolute right-1.5 -translate-y-1/2 text-[0.6875rem] text-slate-400 whitespace-nowrap" style={{ top: i * PX_HORA }}>
                     {hora12(`${h}:00`).replace(':00', '')}
@@ -362,9 +453,10 @@ export const CalendarioAgenda: React.FC<Props> = ({
                 const esHoy = col.fecha === hoy;
                 return (
                   <div key={col.clave}
-                    onClick={(e) => tocarHueco(col, e)}
+                    ref={el => { columnasRef.current[iCol] = el; }}
+                    onClick={(e) => { if (!moviendo) tocarHueco(col, e); }}
                     className={`flex-1 min-w-0 relative border-l border-slate-100 dark:border-neutral-800 cursor-pointer ${col.apagada ? 'bg-slate-50 dark:bg-neutral-800/30' : ''}`}
-                    title="Toca un hueco para agendar a esa hora">
+                    title={moviendo ? undefined : 'Toca un hueco para agendar a esa hora'}>
                     {/* Las líneas de cada hora */}
                     {horas.map((h, i) => (
                       <div key={h} className="absolute inset-x-0 border-t border-slate-100 dark:border-neutral-800" style={{ top: i * PX_HORA }} />
@@ -376,11 +468,22 @@ export const CalendarioAgenda: React.FC<Props> = ({
                     ))}
                     {/* Ahora */}
                     {esHoy && minAhora >= horaIni * 60 && minAhora <= horaFin * 60 && (
-                      <div className="absolute inset-x-0 z-20 pointer-events-none" style={{ top: y(minAhora) }}>
+                      <div className="absolute inset-x-0 z-[5] pointer-events-none" style={{ top: y(minAhora) }} aria-hidden>
                         <div className="h-0.5 bg-rose-500" />
                         {(iCol === 0 || !porEspecialista) && <div className="absolute -left-1 -top-[4px] w-2.5 h-2.5 rounded-full bg-rose-500" />}
                       </div>
                     )}
+                    {/* Arrastrando: dónde quedaría */}
+                    {arrastre?.movido && arrastre.destino?.col === iCol && (() => {
+                      const dur = Math.max(arrastre.cita.durationMinutes || 30, 15);
+                      return (
+                        <div className="absolute inset-x-1 z-30 pointer-events-none rounded-lg border-2 border-dashed border-[var(--primary)] bg-[var(--primary)]/15 px-1.5 py-1"
+                          style={{ top: y(arrastre.destino.min) + 1, height: Math.max((dur / 60) * PX_HORA - 2, 18) }}>
+                          <span className="block text-[0.75rem] font-bold text-slate-900 dark:text-white truncate">{hora12(hhmmDe(arrastre.destino.min))}</span>
+                          <span className="block text-[0.6875rem] text-slate-600 dark:text-neutral-300 truncate">{arrastre.cita.clientName}</span>
+                        </div>
+                      );
+                    })()}
                     {/* Las citas */}
                     {col.citas.map(c => {
                       const ini = minutosDe(c.time);
@@ -390,13 +493,21 @@ export const CalendarioAgenda: React.FC<Props> = ({
                       const corta = dur < 45;
                       const pendiente = c.status === 'pending';
                       const cancelada = c.status === 'cancelled';
+                      const movible = moviendo && sePuedeMover(c);
+                      const arrastrada = arrastre?.movido && arrastre.cita.id === c.id;
                       return (
                         <button key={c.id} type="button"
-                          onClick={(e) => { e.stopPropagation(); onAbrir(c); }}
+                          onClick={(e) => { e.stopPropagation(); if (!moviendo || !movible) onAbrir(c); }}
+                          onPointerDown={(e) => empezarArrastre(c, e)}
+                          onPointerMove={seguirArrastre}
+                          onPointerUp={soltarArrastre}
+                          onPointerCancel={() => setArrastre(null)}
                           title={`${hora12(c.time)} · ${c.clientName} · ${c.serviceName} · ${c.staffName}`}
-                          className={`absolute z-10 rounded-lg px-1.5 py-1 text-left overflow-hidden ios-touch cursor-pointer hover:z-30 hover:shadow-md transition-shadow ${
+                          className={`absolute z-10 rounded-lg px-1.5 py-1 text-left overflow-hidden ios-touch hover:z-30 hover:shadow-md transition-shadow select-none ${
                             cancelada ? 'opacity-45' : ''
-                          }`}
+                          } ${movible ? 'cursor-grab active:cursor-grabbing ring-2 ring-[var(--primary)]/40' : 'cursor-pointer'} ${
+                            moviendo && !movible ? 'opacity-50' : ''
+                          } ${arrastrada ? 'opacity-30' : ''}`}
                           style={{
                             top: y(ini) + 1,
                             height: Math.max((dur / 60) * PX_HORA - 2, 18),
@@ -405,6 +516,8 @@ export const CalendarioAgenda: React.FC<Props> = ({
                             background: pendiente ? '#fffbeb' : `${color}2e`,
                             borderLeft: `3px solid ${pendiente ? '#f59e0b' : color}`,
                             outline: pendiente ? '1px dashed #f59e0b' : undefined,
+                            // En «Mover citas» el dedo arrastra la cita, no la pantalla
+                            touchAction: movible ? 'none' : undefined,
                           }}>
                           <span className={`flex items-center gap-1 text-[0.6875rem] sm:text-[0.75rem] font-bold leading-tight text-slate-900 dark:text-white ${cancelada ? 'line-through' : ''} ${pendiente ? '!text-amber-900' : ''}`}>
                             {c.status === 'completed' && <CheckCircle2 className="w-3 h-3 shrink-0 text-emerald-600" />}
