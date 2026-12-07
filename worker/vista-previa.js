@@ -35,7 +35,10 @@ export async function vistaPrevia(env, url, corta) {
   try {
     const r = await fetch(`${api}/vitrina/publica/nombre/${encodeURIComponent(corta.nombre)}/vista-previa?${q}`, {
       signal: AbortSignal.timeout(ESPERA_MS),
-      cf: { cacheTtl: 300, cacheEverything: true },
+      // Solo se guarda la tarjeta buena. Un fallo guardado (la Vitrina recién
+      // publicada, el servidor despertando) dejaba el enlace con la tarjeta
+      // de Lalan cinco minutos, y WhatsApp se queda con la primera que ve.
+      cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 300, '300-599': 0 } },
     });
     if (!r.ok) return null;
     const d = await r.json();
