@@ -40,6 +40,9 @@ import { SelectorSede } from '../components/ui/SelectorSede';
 import { useSedes } from '../hooks/useSedes';
 import { NumerosDeConfianza } from '../components/lalan-whatsapp/NumerosDeConfianza';
 
+/** Cuántas notas de voz puede mandar Lalan al día en una sede (de menos a más gasto de voz) */
+const TOPES_NOTAS_DE_VOZ = [10, 30, 60, 100];
+
 export const BotsControlScreen: React.FC = () => {
   const { botConfigs, toggleBotChannel, updateBotMessage, sedeBots, elegirSedeBots, ponerTodasLasSedes, ponerListas, settings, updateSettings, showToast, navigateTo } = useApp();
   const { currentUser } = useAuth();
@@ -430,6 +433,53 @@ export const BotsControlScreen: React.FC = () => {
               onChange={val => updateSettings({ aiSuggestWhenPaused: val })}
               activeColor="#9333ea"
             />
+          </div>
+
+          {/* Nota de voz a quien le habla con nota de voz (WhatsApp) */}
+          <div className="py-1.5 border-b border-slate-100 dark:border-neutral-800/80 space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-bold text-slate-900 dark:text-white">
+                  Contestar notas de voz con su voz
+                </div>
+                <div className="text-[0.6875rem] text-slate-500 dark:text-neutral-400">
+                  {settings.aiNotasDeVoz
+                    ? `Si una clienta le manda una nota de voz por WhatsApp, ${agente} le contesta por escrito y detrás le manda la misma respuesta en nota de voz. Si un día se pasa del tope, sigue solo por escrito.`
+                    : `${agente} contesta siempre por escrito. Enciéndelo para que a quien le habla con notas de voz también le conteste con su voz.`}
+                </div>
+              </div>
+              <IOSToggle
+                id="toggle-notas-de-voz"
+                checked={!!settings.aiNotasDeVoz}
+                onChange={val => updateSettings({ aiNotasDeVoz: val })}
+                activeColor="#9333ea"
+              />
+            </div>
+            {settings.aiNotasDeVoz && (
+              <div>
+                <div className="text-[0.6875rem] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Notas de voz al día en esta sede
+                </div>
+                <div className="flex gap-1.5" role="group" aria-label="Notas de voz al día">
+                  {TOPES_NOTAS_DE_VOZ.map(n => {
+                    const activo = (settings.aiNotasDeVozDia ?? 30) === n;
+                    return (
+                      <button
+                        key={n}
+                        type="button"
+                        aria-pressed={activo}
+                        onClick={() => { if (!activo) updateSettings({ aiNotasDeVozDia: n }); }}
+                        className={`flex-1 py-1.5 rounded-xl text-xs font-bold border transition-colors ${activo
+                          ? 'bg-purple-600 border-purple-600 text-white'
+                          : 'bg-slate-100 dark:bg-neutral-800 border-slate-200 dark:border-neutral-700 text-slate-700 dark:text-neutral-200'}`}
+                      >
+                        {n}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Aviso por WhatsApp a la dueña o a quien esté de guardia */}
