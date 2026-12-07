@@ -99,7 +99,7 @@ export interface CatalogosPiloto { tiposNegocio: Opcion[]; queAutomatizar: Opcio
 export type ClaveModulo =
   | 'informes' | 'canales_extra' | 'sala_turnos' | 'caja' | 'inventario'
   | 'listas_precios' | 'multimoneda' | 'hospitalidad' | 'lounge_musica' | 'pedir_cancion' | 'recordatorios' | 'quiosco' | 'vitrina' | 'fotos_clientes'
-  | 'compras' | 'compras_lalan' | 'planes_seguimiento' | 'llamadas';
+  | 'compras' | 'compras_lalan' | 'planes_seguimiento' | 'llamadas' | 'notas_voz';
 
 export type GrupoModulo = 'atencion' | 'salon' | 'dinero' | 'experiencia';
 export interface ModuloCatalogo {
@@ -123,6 +123,8 @@ export type Limites = Record<Recurso, number | null> & {
   fotosClientesMB?: number | null;
   /** Llamadas de Lalan al mes (null = sin tope) */
   llamadasMes?: number | null;
+  /** Notas de voz de Lalan a clientas al mes (null = sin tope) */
+  notasVozMes?: number | null;
 };
 
 /** Un paquete de respuestas extra que el salón puede pedir */

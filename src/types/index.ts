@@ -759,6 +759,8 @@ export interface SalonBusinessSettings {
   aiAutoBooking: boolean;
   /** false = la asistente no da ningún precio por chat (lo confirma el salón) */
   aiDaPrecios?: boolean;
+  /** Si la clienta manda nota de voz por WhatsApp, Lalan le contesta con nota de voz (módulo notas_voz) */
+  aiNotasDeVoz?: boolean;
   aiStrictSlots: boolean;
   aiTone: 'friendly_luxury' | 'direct_professional' | 'chic_casual';
   /** Cómo se presenta la asistente con las clientas */

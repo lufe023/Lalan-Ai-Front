@@ -16,6 +16,7 @@ import {
   Sliders,
   CheckCircle2,
   AlertCircle,
+  Lock,
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useApp } from '../context/AppContext';
@@ -39,6 +40,8 @@ import { ConectarMeta } from '../components/canales/ConectarMeta';
 import { SelectorSede } from '../components/ui/SelectorSede';
 import { useSedes } from '../hooks/useSedes';
 import { NumerosDeConfianza } from '../components/lalan-whatsapp/NumerosDeConfianza';
+
+/** Cuántas notas de voz puede mandar Lalan al día en una sede (de menos a más gasto de voz) */
 
 export const BotsControlScreen: React.FC = () => {
   const { botConfigs, toggleBotChannel, updateBotMessage, sedeBots, elegirSedeBots, ponerTodasLasSedes, ponerListas, settings, updateSettings, showToast, navigateTo } = useApp();
@@ -132,7 +135,8 @@ export const BotsControlScreen: React.FC = () => {
   useEffect(() => { setNombreAgente(settings.aiAgentName); }, [settings.aiAgentName]);
   useEffect(() => { setInstrucciones(settings.aiPrompt ?? ''); }, [settings.aiPrompt]);
   const agente = settings.aiAgentName || 'la asistente';
-  const { tieneModulo } = usePlan();
+  const { tieneModulo, bloqueado, verModulo } = usePlan();
+  const conNotasDeVoz = tieneModulo('notas_voz');
   const conRecordatorios = tieneModulo('recordatorios');
 
   const getChannelIcon = (id: CommunicationChannel) => {
@@ -430,6 +434,38 @@ export const BotsControlScreen: React.FC = () => {
               onChange={val => updateSettings({ aiSuggestWhenPaused: val })}
               activeColor="#9333ea"
             />
+          </div>
+
+          {/* Nota de voz a quien le habla con nota de voz (WhatsApp). Módulo del plan. */}
+          <div className="py-1.5 border-b border-slate-100 dark:border-neutral-800/80 space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1">
+                  {!conNotasDeVoz && <Lock className="w-3 h-3 text-amber-600" aria-hidden />}
+                  Contestar notas de voz con su voz
+                </div>
+                <div className="text-[0.6875rem] text-slate-500 dark:text-neutral-400">
+                  {!conNotasDeVoz
+                    ? `Tu plan no lo incluye todavía. ${agente} contesta siempre por escrito.`
+                    : settings.aiNotasDeVoz
+                      ? `Si una clienta le manda una nota de voz por WhatsApp, ${agente} le contesta con una nota de voz en vez de texto. Los precios, fechas y horas de las citas le llegan también por escrito para que no se le olviden.`
+                      : `${agente} contesta siempre por escrito. Enciéndelo para que a quien le habla con notas de voz le conteste con su voz.`}
+                </div>
+              </div>
+              <IOSToggle
+                id="toggle-notas-de-voz"
+                checked={conNotasDeVoz && !!settings.aiNotasDeVoz}
+                disabled={!conNotasDeVoz}
+                onChange={val => updateSettings({ aiNotasDeVoz: val })}
+                activeColor="#9333ea"
+              />
+            </div>
+            {!conNotasDeVoz && bloqueado('notas_voz') && (
+              <button type="button" onClick={() => verModulo('notas_voz')}
+                className="min-h-[32px] px-3 rounded-full bg-amber-600 text-white text-[0.6875rem] font-bold inline-flex items-center gap-1 cursor-pointer">
+                <Sparkles className="w-3.5 h-3.5" /> Ver cómo tenerlo
+              </button>
+            )}
           </div>
 
           {/* Aviso por WhatsApp a la dueña o a quien esté de guardia */}

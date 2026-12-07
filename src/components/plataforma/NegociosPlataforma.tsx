@@ -472,6 +472,13 @@ const Detalle: React.FC<{ id: string; planes: PlanLalan[]; catalogo: CatalogoMod
                 onBlur={(e) => { const v = e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))); if (v !== (d.limitesPropios.llamadasMes ?? null)) void guardar({ limiteLlamadasMes: v }); }}
                 className={campo} />
             </label>
+            {/* Notas de voz a clientas (el módulo se le da en «Módulos»): vacío = las del plan */}
+            <label className="space-y-1 block">
+              <span className="text-[0.75rem] text-slate-500">Notas de voz de Lalan al mes</span>
+              <input type="number" min={0} disabled={soloSoporte} defaultValue={d.limitesPropios.notasVozMes ?? ''} placeholder={limitePlan?.notasVozMes == null ? 'Plan: sin tope' : `Plan: ${limitePlan.notasVozMes}`}
+                onBlur={(e) => { const v = e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))); if (v !== (d.limitesPropios.notasVozMes ?? null)) void guardar({ limiteNotasVozMes: v }); }}
+                className={campo} />
+            </label>
           </div>
         </div>
       </div>
