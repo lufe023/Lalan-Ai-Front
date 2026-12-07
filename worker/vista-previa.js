@@ -57,6 +57,45 @@ export async function vistaPrevia(env, url, corta) {
   }
 }
 
+/**
+ * La foto de la tarjeta, servida desde la misma página (/og/<id>.jpg): con
+ * terminación .jpg, guardada en Cloudflare (sale al instante) y achicada a
+ * 1200 px cuando Cloudflare puede (WhatsApp deja la tarjeta en blanco con
+ * fotos pesadas o lentas). Si no puede achicarla, va la original.
+ */
+const FOTO_TARJETA = /^\/og\/([0-9a-f-]{36})\.jpg$/;
+
+export function esFotoDeTarjeta(pathname) {
+  return FOTO_TARJETA.test(pathname);
+}
+
+export async function fotoDeTarjeta(env, url) {
+  const id = FOTO_TARJETA.exec(url.pathname)?.[1];
+  const api = id ? await direccionDeLaApi(env, url) : null;
+  if (!api) return new Response('No existe', { status: 404 });
+  const origen = `${api}/catalogo/fotos/${id}`;
+  const guardar = { cacheEverything: true, cacheTtlByStatus: { '200-299': 31536000, '300-599': 0 } };
+  let r = null;
+  try {
+    r = await fetch(origen, { cf: { ...guardar, image: { width: 1200, height: 1200, fit: 'scale-down', quality: 80, format: 'jpeg' } } });
+  } catch { /* sin achicar */ }
+  if (!r || !r.ok) r = await fetch(origen, { cf: guardar });
+  if (!r.ok) return new Response('No existe', { status: 404 });
+  return new Response(r.body, {
+    headers: {
+      'Content-Type': r.headers.get('Content-Type') || 'image/jpeg',
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'Access-Control-Allow-Origin': '*',
+    },
+  });
+}
+
+/** La foto del servidor (…/catalogo/fotos/<id>) pasa a /og/<id>.jpg de la página */
+function fotoParaTarjeta(imagen, url) {
+  const id = /\/catalogo\/fotos\/([0-9a-f-]{36})$/.exec(imagen || '')?.[1];
+  return id ? `${url.origin}/og/${id}.jpg` : imagen;
+}
+
 const escapar = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /**
@@ -85,7 +124,9 @@ export function datosEstructurados(previa, direccion) {
 export function conVistaPrevia(respuesta, previa, url) {
   // La dirección oficial (con el nombre de hoy del salón); sin ella, la de la barra
   const direccion = previa.canonica ? `${url.origin}${previa.canonica}` : `${url.origin}${url.pathname}`;
+  const imagen = fotoParaTarjeta(previa.imagen, url);
   const metas = [
+    ['property', 'og:site_name', 'Lalan'],
     ['property', 'og:title', previa.titulo],
     ['property', 'og:description', previa.descripcion],
     ['property', 'og:url', direccion],
@@ -93,7 +134,13 @@ export function conVistaPrevia(respuesta, previa, url) {
     ['name', 'description', previa.descripcion],
     ['name', 'twitter:title', previa.titulo],
     ['name', 'twitter:description', previa.descripcion],
-    ...(previa.imagen ? [['property', 'og:image', previa.imagen], ['name', 'twitter:image', previa.imagen]] : []),
+    ...(imagen ? [
+      ['property', 'og:image', imagen],
+      ['property', 'og:image:secure_url', imagen],
+      ...(imagen.endsWith('.jpg') ? [['property', 'og:image:type', 'image/jpeg']] : []),
+      ['property', 'og:image:alt', previa.titulo],
+      ['name', 'twitter:image', imagen],
+    ] : []),
   ];
   const quitar = new Set(metas.map(([, k]) => k));
   // La app lleva «noindex»: una Vitrina publicada sí se deja encontrar
@@ -111,9 +158,16 @@ export function conVistaPrevia(respuesta, previa, url) {
         if (k && quitar.has(k)) e.remove();
       },
     })
+    // Justo después de <meta charset>, arriba del todo: WhatsApp lee solo el
+    // principio de la página y antes van muchas etiquetas de la app
+    .on('meta[charset]', {
+      element(e) {
+        e.after(metas.map(([a, k, v]) => `<meta ${a}="${k}" content="${escapar(v)}" />`).join(''), { html: true });
+      },
+    })
     .on('head', {
       element(e) {
-        e.append(metas.map(([a, k, v]) => `<meta ${a}="${k}" content="${escapar(v)}" />`).join('') + extra, { html: true });
+        if (extra) e.append(extra, { html: true });
       },
     })
     .transform(respuesta);
