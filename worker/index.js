@@ -1,5 +1,5 @@
 import { direccionCorta } from './direccion-corta.js';
-import { conVistaPrevia, mapaDeVitrinas, vistaPrevia } from './vista-previa.js';
+import { conVistaPrevia, esFotoDeTarjeta, fotoDeTarjeta, mapaDeVitrinas, vistaPrevia } from './vista-previa.js';
 
 /**
  * Cloudflare sirve primero los archivos de dist. Este código solo corre
@@ -15,6 +15,8 @@ export default {
     const url = new URL(request.url);
     // Antes que la dirección corta: «sitemap-vitrinas.xml» también parece el nombre de un salón
     if (url.pathname === '/sitemap-vitrinas.xml') return mapaDeVitrinas(env, url);
+    // La foto de la tarjeta de WhatsApp (/og/<id>.jpg)
+    if (request.method === 'GET' && esFotoDeTarjeta(url.pathname)) return fotoDeTarjeta(env, url);
     const corta = (request.method === 'GET' || request.method === 'HEAD') ? direccionCorta(url.pathname) : null;
     if (corta) {
       const [app, previa] = await Promise.all([
