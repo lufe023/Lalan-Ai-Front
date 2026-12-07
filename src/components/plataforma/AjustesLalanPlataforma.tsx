@@ -431,6 +431,82 @@ function aplica(c: Campo, todo: Record<string, Valor>) {
  * escuchando; aquí se pone lo que vale por defecto y lo que solo decide
  * Lalan (pausas exactas, sensibilidad, fondo, modelo de IA, topes de costo).
  */
+/** Notas de voz que Lalan manda a clientas por WhatsApp (módulo «notas_voz»): costo y uso del mes */
+type NotasClientas = {
+  motor: string; tasa: number; promedioLetras: number; milLetrasUsd: number;
+  porNotaUsd: number; porNotaPesos: number; porCienPesos: number;
+  total: { notas: number; letras: number; costoUsd: number; costoPesos: number };
+  salones: { tenantId: string; negocio: string; modulo: boolean; tope: number | null; notas: number; letras: number; costoUsd: number; costoPesos: number }[];
+};
+const NOMBRE_MOTOR: Record<string, string> = { azure: 'Azure', aura2: 'Aura-2', melotts: 'MeloTTS' };
+const NotasVozClientasPanel: React.FC = () => {
+  const [d, setD] = useState<NotasClientas | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    api.get<NotasClientas>('/asistente/voz-lalan/notas-clientas').then(setD).catch((e) => setError((e as Error)?.message || 'No se pudo leer'));
+  }, []);
+  if (error) return <p className="text-[0.75rem] text-rose-600 dark:text-rose-400">{error}</p>;
+  if (!d) return null;
+  const pesos = (x: number) => `RD$ ${x.toLocaleString('es-DO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const usd = (x: number) => `US$ ${x.toLocaleString('en-US', { maximumFractionDigits: 4 })}`;
+  const sinVozPropia = !NOMBRE_MOTOR[d.motor];
+  return (
+    <div className="p-3 rounded-xl border border-slate-200 dark:border-neutral-800 space-y-2.5 text-[0.75rem]">
+      <div className="flex items-baseline justify-between gap-2">
+        <div className="font-semibold text-slate-600 dark:text-neutral-300">Notas de voz a clientas (WhatsApp)</div>
+        <span className="text-slate-400">Voz: {NOMBRE_MOTOR[d.motor] ?? 'del teléfono'}</span>
+      </div>
+      {sinVozPropia && (
+        <p className="font-semibold text-amber-700 dark:text-amber-300">
+          Con la voz del teléfono no se pueden mandar notas: elige Azure o Aura-2 arriba. Mientras tanto Lalan contesta por escrito.
+        </p>
+      )}
+      <div className="grid grid-cols-3 gap-2 tabular-nums">
+        <div className="p-2 rounded-lg bg-slate-50 dark:bg-neutral-800/60">
+          <div className="text-slate-500">Una nota (≈ {d.promedioLetras} letras)</div>
+          <div className="font-bold text-[0.875rem]">{pesos(d.porNotaPesos)}</div>
+          <div className="text-slate-400">{usd(d.porNotaUsd)}</div>
+        </div>
+        <div className="p-2 rounded-lg bg-slate-50 dark:bg-neutral-800/60">
+          <div className="text-slate-500">100 notas</div>
+          <div className="font-bold text-[0.875rem]">{pesos(d.porCienPesos)}</div>
+          <div className="text-slate-400">{usd(d.porNotaUsd * 100)}</div>
+        </div>
+        <div className="p-2 rounded-lg bg-slate-50 dark:bg-neutral-800/60">
+          <div className="text-slate-500">Este mes ({d.total.notas} notas)</div>
+          <div className="font-bold text-[0.875rem]">{pesos(d.total.costoPesos)}</div>
+          <div className="text-slate-400">{usd(d.total.costoUsd)}</div>
+        </div>
+      </div>
+      <p className="text-slate-500 dark:text-neutral-400">
+        Precio si se paga: {usd(d.milLetrasUsd)} cada 1,000 letras, a {d.tasa} pesos el dólar.
+        {d.motor === 'azure' && ' Azure gratis (F0) da 500,000 letras al mes; hasta ahí no cuesta nada.'}
+        {d.motor === 'aura2' && ' Aura-2 comparte las neurons gratis del día con la pantalla de Lalan y la landing.'}
+        {' '}El módulo y el tope de notas al mes se dan en Planes o en cada negocio.
+      </p>
+      {d.salones.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left tabular-nums">
+            <thead className="text-slate-400">
+              <tr><th className="font-semibold py-1">Salón</th><th className="font-semibold">Notas</th><th className="font-semibold">Tope</th><th className="font-semibold">Costo</th></tr>
+            </thead>
+            <tbody>
+              {d.salones.map((s) => (
+                <tr key={s.tenantId} className="border-t border-slate-100 dark:border-neutral-800">
+                  <td className="py-1 pr-2">{s.negocio}{!s.modulo && <span className="ml-1 text-amber-600">(sin módulo)</span>}</td>
+                  <td>{s.notas}</td>
+                  <td>{s.tope ?? 'sin tope'}</td>
+                  <td>{pesos(s.costoPesos)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+};
+
 export const AjustesLalanPlataforma: React.FC<{ area?: 'app' | 'landing' }> = ({ area = 'app' }) => {
   const esLanding = area === 'landing';
   const delArea = useCallback((grupo: string) => (grupo === 'landing') === esLanding, [esLanding]);
@@ -502,6 +578,7 @@ export const AjustesLalanPlataforma: React.FC<{ area?: 'app' | 'landing' }> = ({
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">{g.nombre}</h3>
             {g.id === 'apariencia' && <VistaEsfera todo={borrador} />}
             {g.id === 'voz' && <SaldoVozCloudflare />}
+            {g.id === 'voz' && !esLanding && <NotasVozClientasPanel />}
             {g.id === 'voz' && <PruebaVoz motor={String(borrador.motorVoz ?? 'aparato')} voz={String(borrador.motorVoz === 'azure' ? borrador.vozAzure ?? 'es-DO-RamonaNeural' : borrador.vozAura ?? 'celeste')} />}
             {g.id === 'landing' && <VozLandingPanel todo={borrador} />}
             {cat.campos.filter((c) => c.grupo === g.id && aplica(c, borrador)).map((c) => {
