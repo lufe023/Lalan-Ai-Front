@@ -504,6 +504,8 @@ export interface ChatMessage {
   isAiGenerated?: boolean;
   /** Respuesta que la asistente PROPUSO a una persona; no se le envió a la clienta */
   isSuggestion?: boolean;
+  /** Sugerencia «según el horario»: si nadie del salón contesta, Lalan la manda sola a esta hora (ISO) */
+  enviarSolaEn?: string | null;
   /** Cómo va el envío a Meta de lo que salió del salón */
   deliveryStatus?: 'pendiente' | 'enviado' | 'entregado' | 'leido' | 'fallido' | null;
   /** Por qué no salió, dicho para una persona */
@@ -761,6 +763,9 @@ export interface SalonBusinessSettings {
   aiDaPrecios?: boolean;
   /** Si la clienta manda nota de voz por WhatsApp, Lalan le contesta con nota de voz (módulo notas_voz) */
   aiNotasDeVoz?: boolean;
+  /** Transición: con el salón cerrado contesta Lalan; abierto, espera `aiEsperaMin` minutos a que conteste el salón */
+  aiSegunHorario?: boolean;
+  aiEsperaMin?: number;
   aiStrictSlots: boolean;
   aiTone: 'friendly_luxury' | 'direct_professional' | 'chic_casual';
   /** Cómo se presenta la asistente con las clientas */

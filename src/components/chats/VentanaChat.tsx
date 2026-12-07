@@ -436,6 +436,11 @@ export const VentanaChat: React.FC<VentanaChatProps> = ({ conversacionId, flotan
             <div className="flex-1 min-w-0">
               <div className="text-[0.6875rem] font-bold text-purple-700 dark:text-purple-300">{agente} sugiere responder:</div>
               <p className="text-[0.75rem] text-slate-700 dark:text-neutral-200 whitespace-pre-wrap line-clamp-3">{sugerenciaVigente.text}</p>
+              {sugerenciaVigente.enviarSolaEn && (
+                <p className="text-[0.6875rem] font-semibold text-purple-700/80 dark:text-purple-300/80">
+                  Si nadie contesta, {agente} la manda sola a las {new Date(sugerenciaVigente.enviarSolaEn).toLocaleTimeString('es-DO', { hour: 'numeric', minute: '2-digit' })}.
+                </p>
+              )}
             </div>
             <button
               onClick={() => setInputText(sugerenciaVigente.text)}
@@ -620,6 +625,11 @@ export const VentanaChat: React.FC<VentanaChatProps> = ({ conversacionId, flotan
             <div className="flex-1 min-w-0">
               <div className="text-[0.6875rem] font-bold text-purple-700 dark:text-purple-300">{agente} sugiere responder:</div>
               <p className="text-[0.75rem] text-slate-700 dark:text-neutral-200 whitespace-pre-wrap line-clamp-3">{sugerenciaVigente.text}</p>
+              {sugerenciaVigente.enviarSolaEn && (
+                <p className="text-[0.6875rem] font-semibold text-purple-700/80 dark:text-purple-300/80">
+                  Si nadie contesta, {agente} la manda sola a las {new Date(sugerenciaVigente.enviarSolaEn).toLocaleTimeString('es-DO', { hour: 'numeric', minute: '2-digit' })}.
+                </p>
+              )}
             </div>
             <button
               onClick={() => setInputText(sugerenciaVigente.text)}
