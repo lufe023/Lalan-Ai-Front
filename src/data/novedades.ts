@@ -34,6 +34,20 @@ export const DIAS_NOVEDAD = 30;
 
 export const NOVEDADES: Novedad[] = [
   {
+    id: 'lalan-segun-horario',
+    fecha: '2026-12-07',
+    titulo: 'Lalan según tu horario',
+    texto: 'Tus clientas te siguen hablando a ti mientras trabajas. Lalan cubre lo que no alcanzas y la noche.',
+    puntos: [
+      'Con el salón cerrado, Lalan contesta sola',
+      'Abierto, deja la respuesta lista y te da unos minutos para contestar tú',
+      'Si contestas tú (en Lalan o en tu WhatsApp), ella no manda nada',
+    ],
+    imagen: { pc: '/novedades/segun-horario-pc.webp', movil: '/novedades/segun-horario-movil.webp', alt: 'El interruptor «Lalan según tu horario» y una respuesta lista que Lalan manda sola si nadie contesta' },
+    pantalla: 'bots',
+    boton: 'Llévame a encenderlo',
+  },
+  {
     id: 'agenda-mover-citas',
     fecha: '2026-12-03',
     titulo: 'Mueve las citas arrastrándolas',

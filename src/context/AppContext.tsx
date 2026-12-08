@@ -919,7 +919,7 @@ function mapApiConversation(c: any): Conversation {
 function mapApiMensaje(m: any): ChatMessage {
   return {
     id: m.id, sender: m.sender, text: m.text ?? '', timestamp: m.createdAt,
-    isAiGenerated: m.isAiGenerated, isSuggestion: !!m.isSuggestion,
+    isAiGenerated: m.isAiGenerated, isSuggestion: !!m.isSuggestion, enviarSolaEn: m.enviarSolaEn ?? null,
     deliveryStatus: m.deliveryStatus ?? null, failureReason: m.failureReason ?? null,
     tipo: m.contentType ?? 'texto', adjunto: m.adjunto ?? null,
     reaccion: m.reaction ?? null, eliminado: !!m.deletedAt, origen: m.origin ?? null,

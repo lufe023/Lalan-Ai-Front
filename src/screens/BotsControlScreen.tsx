@@ -22,6 +22,7 @@ import { api } from '../services/api';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { usePlan } from '../context/PlanContext';
+import { pedirSeccionAjustes } from '../components/ajustes/MenuAjustes';
 import { VerComoTenerlo } from '../components/plan/VerComoTenerlo';
 
 /** Cuántas horas antes va el segundo recordatorio (0 = no se manda) */
@@ -42,6 +43,9 @@ import { useSedes } from '../hooks/useSedes';
 import { NumerosDeConfianza } from '../components/lalan-whatsapp/NumerosDeConfianza';
 
 /** Cuántas notas de voz puede mandar Lalan al día en una sede (de menos a más gasto de voz) */
+
+/** «Según tu horario»: minutos que Lalan espera a que conteste el salón abierto */
+const ESPERAS_SEGUN_HORARIO = [5, 10, 15, 30];
 
 export const BotsControlScreen: React.FC = () => {
   const { botConfigs, toggleBotChannel, updateBotMessage, sedeBots, elegirSedeBots, ponerTodasLasSedes, ponerListas, settings, updateSettings, showToast, navigateTo } = useApp();
@@ -415,6 +419,58 @@ export const BotsControlScreen: React.FC = () => {
               }}
               className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
             />
+          </div>
+
+          {/* Transición de un salón que ya tenía clientela: Lalan según el horario */}
+          <div className="py-1.5 border-b border-slate-100 dark:border-neutral-800/80 space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-bold text-slate-900 dark:text-white">
+                  {agente} según tu horario
+                </div>
+                <div className="text-[0.6875rem] text-slate-500 dark:text-neutral-400">
+                  {settings.aiSegunHorario
+                    ? `Con el salón cerrado, ${agente} contesta sola. Abierto, deja la respuesta lista y te da ${settings.aiEsperaMin ?? 10} minutos: si contestas tú (aquí o en tu WhatsApp), ella no manda nada. Si no, la manda ella. Los chats que contestaste vuelven a ${agente} cuando cierras.`
+                    : `Para empezar poco a poco: tus clientas te siguen hablando a ti mientras trabajas y ${agente} cubre lo que no alcanzas y la noche.`}
+                </div>
+              </div>
+              <IOSToggle
+                id="toggle-segun-horario"
+                checked={!!settings.aiSegunHorario}
+                onChange={val => updateSettings({ aiSegunHorario: val })}
+                activeColor="#9333ea"
+              />
+            </div>
+            {settings.aiSegunHorario && (
+              <div className="space-y-1.5">
+                <div className="text-[0.6875rem] font-bold text-slate-700 dark:text-slate-300">Con el salón abierto, {agente} espera</div>
+                <div className="flex gap-1.5" role="group" aria-label={`Minutos que espera ${agente}`}>
+                  {ESPERAS_SEGUN_HORARIO.map(n => {
+                    const activo = (settings.aiEsperaMin ?? 10) === n;
+                    return (
+                      <button
+                        key={n}
+                        type="button"
+                        aria-pressed={activo}
+                        onClick={() => { if (!activo) updateSettings({ aiEsperaMin: n }); }}
+                        className={`flex-1 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${activo
+                          ? 'bg-purple-600 border-purple-600 text-white'
+                          : 'bg-slate-100 dark:bg-neutral-800 border-slate-200 dark:border-neutral-700 text-slate-700 dark:text-neutral-200'}`}
+                      >
+                        {n} min
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { pedirSeccionAjustes('salon'); navigateTo('settings'); }}
+                  className="text-[0.6875rem] font-semibold text-[var(--primary)] cursor-pointer"
+                >
+                  Ver o cambiar el horario del salón
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Sugerencias con la asistente pausada */}
