@@ -178,7 +178,7 @@ export const EquipoSoporte: React.FC<{ onAbrirNegocio?: (id: string) => void }> 
     const info = perfilInfo(p);
     const cambia = p !== m.perfil;
     const pregunta = cambia
-      ? `¿Pasar a ${m.name} a ${info?.nombre ?? p}? ${info?.explicacion ?? ''} Le pongo los permisos de fábrica de ${info?.nombre ?? p}${info?.alcance === 'suyos' ? ' y verá solo sus salones' : ''}; después le cambias lo que quieras.`
+      ? `¿Pasar a ${m.name} a ${info?.nombre ?? p}? ${info?.explicacion ?? ''} Le pongo los permisos de fábrica de ${info?.nombre ?? p}${info?.alcance === 'suyos' ? ' y verá solo sus salones' : ''}; lo que le cambiaste a mano se pierde. Después le cambias lo que quieras.`
       : `¿Poner a ${m.name} los permisos de fábrica de ${info?.nombre ?? p}? Lo que le cambiaste a mano se pierde.`;
     if (!(await confirmar(comoPregunta(pregunta, cambia ? `Sí, pasar a ${info?.nombre ?? p}` : 'Sí, poner los de fábrica')))) return;
     await cambiar(m, { perfil: p, deFabrica: true, alcance: info?.alcance }, `${m.name} tiene ahora lo de fábrica de ${info?.nombre ?? p}.`);
@@ -243,9 +243,9 @@ export const EquipoSoporte: React.FC<{ onAbrirNegocio?: (id: string) => void }> 
                     <div className="space-y-4 pl-1">
                       <div className="space-y-1.5">
                         <div className="text-[0.75rem] font-bold uppercase tracking-wider text-slate-500">Perfil</div>
-                        <div className="flex gap-2" role="radiogroup" aria-label="Perfil">
+                        <div className="flex gap-2" role="group" aria-label="Perfil">
                           {(catalogo?.perfiles ?? []).map((p) => (
-                            <button key={p.id} type="button" role="radio" aria-checked={m.perfil === p.id} onClick={() => { if (m.perfil !== p.id) void deFabrica(m, p.id); }}
+                            <button key={p.id} type="button" aria-pressed={m.perfil === p.id} onClick={() => { if (m.perfil !== p.id) void deFabrica(m, p.id); }}
                               className={`px-3 py-1 rounded-full text-[0.75rem] font-semibold border cursor-pointer ${m.perfil === p.id ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-transparent' : 'border-slate-200 dark:border-neutral-700 text-slate-500'}`}>
                               {p.nombre}
                             </button>
