@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { marcarRecienEntro } from '../services/notificaciones';
-import { ConfirmacionCorreo, UserProfile, UserRole } from '../types';
+import { ConfirmacionCorreo, ResumenEquipo, UserProfile, UserRole } from '../types';
 import { api, apiFetch, migrarSesionVieja, salirEnServidor, sesionLocal } from '../services/api';
 import { tomarLlaveDelEnlace } from '../services/enlaceEntrada';
 import { enSoporte, salirDeSoporte } from '../services/soporte';
@@ -64,6 +64,8 @@ export interface ApiUser {
   permisos?: MapaPermisosRol | null;
   /** Super admin y soporte sin verificación en dos pasos: la app se la pide */
   configurarDosPasos?: boolean;
+  /** Solo el equipo de Lalan: lo que tiene encendido */
+  equipo?: ResumenEquipo | null;
 }
 
 /** Tras la clave correcta, cuando falta el código de dos pasos */
@@ -87,6 +89,7 @@ function buildProfile(u: ApiUser): UserProfile {
     permissions: PERMISSIONS[u.role] ?? PERMISSIONS.assistant,
     permisos: u.permisos,
     configurarDosPasos: !!u.configurarDosPasos,
+    equipo: u.equipo ?? null,
   };
 }
 

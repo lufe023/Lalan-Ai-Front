@@ -200,9 +200,15 @@ const CalorHoras: React.FC<{ datos: ResumenLanding['calorHoras'] }> = ({ datos }
 
 export const PlataformaScreen: React.FC = () => {
   const { currentUser } = useAuth();
-  /** Soporte ve solo a los clientes (para ayudarles), sin estadísticas ni planes */
+  /** El equipo (soporte, socios) ve solo las pestañas de lo que el super admin le encendió */
   const esSoporte = currentUser?.role === 'support';
+  const permisosEquipo = currentUser?.equipo?.permisos;
+  const pestanas = useMemo(() => (esSoporte
+    ? PESTANAS.filter((p) => (p.id === 'negocios' && permisosEquipo?.['negocios.ver']) || (p.id === 'lalan' && permisosEquipo?.['lalan.ensenar']))
+    : PESTANAS), [esSoporte, permisosEquipo]);
   const [pestana, setPestana] = useState<Pestana>('negocios');
+  // Si lo que estaba abierto ya no le toca (le apagaron el permiso), va a la primera que sí
+  useEffect(() => { if (pestanas.length && !pestanas.some((p) => p.id === pestana)) setPestana(pestanas[0].id); }, [pestanas, pestana]);
   const [vistaLalan, setVistaLalan] = useState<'uso' | 'sabe' | 'ajustes' | 'landing'>('uso');
   const [abrirNegocio, setAbrirNegocio] = useState<string | null>(null);
   const [prellenado, setPrellenado] = useState<PrellenadoNegocio | null>(null);
@@ -220,6 +226,13 @@ export const PlataformaScreen: React.FC = () => {
     const abrirDelAviso = () => {
       let aviso: string | null = null;
       try { aviso = sessionStorage.getItem('lalan.abrirAviso'); } catch { /* nada */ }
+      // «Propuesta a Lalan» (o su respuesta) abre Lalan → Lo que sabe hacer
+      if (aviso === 'plataforma:guias') {
+        try { sessionStorage.removeItem('lalan.abrirAviso'); } catch { /* nada */ }
+        setPestana('lalan');
+        setVistaLalan('sabe');
+        return;
+      }
       if (!aviso?.startsWith('negocio:')) return;
       try { sessionStorage.removeItem('lalan.abrirAviso'); } catch { /* nada */ }
       setPestana('negocios');
@@ -249,7 +262,7 @@ export const PlataformaScreen: React.FC = () => {
     <div className="flex-1 w-full h-full flex flex-col overflow-hidden">
       <IOSHeader
         title="Plataforma"
-        subtitle="Clientes, planes, la landing y el piloto · solo super admin"
+        subtitle={esSoporte ? 'Equipo de Lalan · lo que el super admin te encendió' : 'Clientes, planes, la landing y el piloto · solo super admin'}
         rightAction={
           <button onClick={() => { setVuelta((v) => v + 1); void cargar(); }} className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-neutral-800 ios-touch" title="Actualizar">
             <RefreshCw className={`w-4 h-4 ${cargando ? 'animate-spin' : ''}`} />
@@ -258,7 +271,7 @@ export const PlataformaScreen: React.FC = () => {
       />
       <PageContent className="space-y-4 pt-1 pb-8">
         <div className="flex flex-wrap gap-2 items-center justify-between">
-          {!esSoporte && <IOSSegmentedControl id="plataforma-pestanas" options={PESTANAS} value={pestana} onChange={(v) => setPestana(v as Pestana)} size="md" />}
+          {pestanas.length > 1 && <IOSSegmentedControl id="plataforma-pestanas" options={pestanas} value={pestana} onChange={(v) => setPestana(v as Pestana)} size="md" />}
           {(pestana === 'visitas' || pestana === 'calor') && <IOSSegmentedControl id="plataforma-rango" options={RANGOS} value={rango} onChange={(v) => setRango(v as Rango)} size="sm" />}
         </div>
 
@@ -398,9 +411,10 @@ export const PlataformaScreen: React.FC = () => {
           </Tarjeta>
         )}
 
-        {pestana === 'negocios' && <NegociosPlataforma soloSoporte={esSoporte} prellenado={prellenado} onPrellenadoUsado={() => setPrellenado(null)} abrirId={abrirNegocio} />}
+        {esSoporte && !pestanas.length && <p className="text-sm text-slate-500">Todavía no tienes nada encendido en Plataforma. Pídeselo al super admin de Lalan.</p>}
+        {pestana === 'negocios' && pestanas.some((p) => p.id === 'negocios') && <NegociosPlataforma prellenado={prellenado} onPrellenadoUsado={() => setPrellenado(null)} abrirId={abrirNegocio} />}
         {pestana === 'planes' && <PlanesPlataforma />}
-        {pestana === 'soporte' && <EquipoSoporte />}
+        {pestana === 'soporte' && <EquipoSoporte onAbrirNegocio={(id) => { setAbrirNegocio(id); setPestana('negocios'); }} />}
         {pestana === 'pagos' && <SoportePagosPlataforma onAbrirNegocio={(id) => { setAbrirNegocio(id); setPestana('negocios'); }} />}
         {pestana === 'roles' && <RolesPlataforma />}
         {pestana === 'portadas' && <PortadasPlataforma />}
@@ -411,11 +425,12 @@ export const PlataformaScreen: React.FC = () => {
         {pestana === 'proveedores' && <ProveedoresPlataforma />}
         {pestana === 'lalan' && (
           <div className="space-y-5">
-            <IOSSegmentedControl id="plataforma-lalan" options={[{ id: 'uso', label: 'Cómo la usan' }, { id: 'sabe', label: 'Lo que sabe hacer' }, { id: 'ajustes', label: 'Ajustes de la app' }, { id: 'landing', label: 'Landing (IA y voz)' }]} value={vistaLalan} onChange={(v) => setVistaLalan(v as 'uso' | 'sabe' | 'ajustes' | 'landing')} size="sm" />
-            {vistaLalan === 'uso' && <UsoLalanPlataforma />}
-            {vistaLalan === 'sabe' && <LoQueLalanSabeHacer />}
-            {vistaLalan === 'ajustes' && <AjustesLalanPlataforma key="app" />}
-            {vistaLalan === 'landing' && <AjustesLalanPlataforma key="landing" area="landing" />}
+            {!esSoporte && <IOSSegmentedControl id="plataforma-lalan" options={[{ id: 'uso', label: 'Cómo la usan' }, { id: 'sabe', label: 'Lo que sabe hacer' }, { id: 'ajustes', label: 'Ajustes de la app' }, { id: 'landing', label: 'Landing (IA y voz)' }]} value={vistaLalan} onChange={(v) => setVistaLalan(v as 'uso' | 'sabe' | 'ajustes' | 'landing')} size="sm" />}
+            {/* El equipo solo ve «Lo que sabe hacer»: lo demás (uso, ajustes que gastan) es del super admin */}
+            {!esSoporte && vistaLalan === 'uso' && <UsoLalanPlataforma />}
+            {(esSoporte || vistaLalan === 'sabe') && <LoQueLalanSabeHacer />}
+            {!esSoporte && vistaLalan === 'ajustes' && <AjustesLalanPlataforma key="app" />}
+            {!esSoporte && vistaLalan === 'landing' && <AjustesLalanPlataforma key="landing" area="landing" />}
           </div>
         )}
         {pestana === 'salud' && <SaludServicios onAbrirNegocio={(id) => { setAbrirNegocio(id); setPestana('negocios'); }} />}
