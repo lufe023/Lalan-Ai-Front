@@ -68,7 +68,8 @@ export const LoQueLalanSabeHacer: React.FC = () => {
   // El equipo propone y el super admin aprueba: nada cambia en Lalan hasta entonces
   const { esEquipo, esSuperAdmin } = usePuedeEquipo();
   const [versionPropuestas, setVersionPropuestas] = useState(0);
-  const propuesta = (r: Propuesta) => { showToast('Enviado al super admin', r.mensaje, 'success'); setTocado(false); setVersionPropuestas((v) => v + 1); };
+  // Lo mandado queda en la propuesta (abajo, «Lo que propusiste»): la ventana se cierra para no confundirlo con lo guardado
+  const propuesta = (r: Propuesta) => { showToast('Enviado al super admin', r.mensaje, 'success'); setTocado(false); setB(null); setVersionPropuestas((v) => v + 1); };
 
   const cargar = useCallback(async () => { setDatos(await api.get<Catalogo>('/asistente/guias/catalogo')); }, []);
   useEffect(() => { void cargar().catch((e) => showToast('No se pudo cargar', (e as Error)?.message || 'Inténtalo de nuevo.', 'warning')); }, [cargar, showToast]);
@@ -120,7 +121,7 @@ export const LoQueLalanSabeHacer: React.FC = () => {
       const { nombre, frases, explicacion, activa, modulo, porSede } = b;
       const valores = { nombre, frases, explicacion, activa, modulo, porSede, ruta: b.ruta?.length ? b.ruta : null };
       const r = b.id ? await api.put<Catalogo | Propuesta>(`/asistente/guias/${b.id}`, { valores }) : await api.post<Catalogo | Propuesta>('/asistente/guias', { valores });
-      if (esPropuesta(r)) { propuesta(r); if (!b.id) setB(null); return; }
+      if (esPropuesta(r)) { propuesta(r); return; }
       const c = r;
       setDatos(c);
       olvidarRutas();
@@ -184,7 +185,7 @@ export const LoQueLalanSabeHacer: React.FC = () => {
           : <> La ruta se graba a clics sobre la app. Lo que guardes aquí lo usa Lalan al momento con todos los salones.</>}
       </p>
 
-      <PropuestasLalan esSuperAdmin={esSuperAdmin} version={versionPropuestas} onAprobada={() => { olvidarRutas(); void cargar(); }} />
+      <PropuestasLalan esSuperAdmin={esSuperAdmin} version={versionPropuestas} onAprobada={() => { olvidarRutas(); void cargar().catch((e) => showToast('No se pudo recargar', (e as Error)?.message || 'Actualiza la pantalla.', 'warning')); }} />
 
       {datos.sinTarea.length > 0 && (
         <div className="flex items-start gap-2 p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-[0.8125rem]">

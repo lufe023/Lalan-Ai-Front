@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { ChevronDown, Crown, History, KeyRound, LifeBuoy, Loader2, Pause, Play, RotateCcw, Search, ShieldCheck, UserPlus, X } from 'lucide-react';
 import { api } from '../../services/api';
 import { useApp } from '../../context/AppContext';
@@ -103,6 +103,7 @@ export const EquipoSoporte: React.FC<{ onAbrirNegocio?: (id: string) => void }> 
   const [verHecho, setVerHecho] = useState<string | null>(null);
   const [ascender, setAscender] = useState<{ id: string; codigo: string } | null>(null);
 
+  const turnos = useRef<Record<string, number>>({});
   const cargar = useCallback(() => {
     api.get<Miembro[]>('/plataforma/soporte').then(setEquipo).catch((e) => setError(e?.message || 'No se pudo cargar'));
   }, []);
@@ -137,11 +138,14 @@ export const EquipoSoporte: React.FC<{ onAbrirNegocio?: (id: string) => void }> 
 
   /** Guarda un cambio de una persona y pone lo que devuelve el servidor (ya resuelto) */
   const cambiar = async (m: Miembro, cambios: Record<string, unknown>, aviso?: string) => {
+    // Cada cambio lleva su número: una respuesta vieja que llega tarde no pisa la de un cambio más nuevo
+    const n = (turnos.current[m.id] ?? 0) + 1;
+    turnos.current[m.id] = n;
     // Al momento en pantalla; si falla, vuelve a lo guardado
-    setEquipo((l) => l?.map((x) => (x.id === m.id ? { ...x, ...(cambios.permisos ? { permisos: { ...x.permisos, ...(cambios.permisos as Record<string, boolean>) } } : {}), ...(cambios.alcance ? { alcance: cambios.alcance as Alcance } : {}), ...(cambios.salones ? { salones: cambios.salones as string[] } : {}) } : x)) ?? l);
+    setEquipo((l) => l?.map((x) => (x.id === m.id ? { ...x, ...(typeof cambios.active === 'boolean' ? { active: cambios.active } : {}), ...(cambios.perfil ? { perfil: cambios.perfil as Perfil } : {}), ...(cambios.permisos ? { permisos: { ...x.permisos, ...(cambios.permisos as Record<string, boolean>) } } : {}), ...(cambios.alcance ? { alcance: cambios.alcance as Alcance } : {}), ...(cambios.salones ? { salones: cambios.salones as string[] } : {}) } : x)) ?? l);
     try {
       const u = await api.patch<Miembro>(`/plataforma/soporte/${m.id}`, cambios);
-      setEquipo((l) => l?.map((x) => (x.id === m.id ? u : x)) ?? l);
+      if (turnos.current[m.id] === n) setEquipo((l) => l?.map((x) => (x.id === m.id ? u : x)) ?? l);
       if (aviso) showToast('Listo', aviso, 'success');
     } catch (e) {
       showToast('No se pudo guardar', (e as Error)?.message || 'Inténtalo de nuevo.', 'warning');
@@ -159,9 +163,12 @@ export const EquipoSoporte: React.FC<{ onAbrirNegocio?: (id: string) => void }> 
     cargar();
   };
   const nuevaClave = async (m: Miembro) => {
-    const r = await api.post<{ claveTemporal?: string } | string>(`/plataforma/soporte/${m.id}/clave-temporal`, {}).catch(() => null);
-    const c = typeof r === 'string' ? r : r?.claveTemporal;
-    if (c) setClave({ nombre: m.name, email: m.email, clave: c });
+    try {
+      const r = await api.post<{ claveTemporal?: string } | string>(`/plataforma/soporte/${m.id}/clave-temporal`, {});
+      const c = typeof r === 'string' ? r : r?.claveTemporal;
+      if (c) setClave({ nombre: m.name, email: m.email, clave: c });
+      else showToast('No se pudo', 'El servidor no devolvió la clave. Inténtalo de nuevo.', 'warning');
+    } catch (e) { showToast('No se pudo dar la clave', (e as Error)?.message || 'Inténtalo de nuevo.', 'warning'); }
   };
   const deFabrica = async (m: Miembro, p: Perfil) => {
     const info = perfilInfo(p);
@@ -204,7 +211,7 @@ export const EquipoSoporte: React.FC<{ onAbrirNegocio?: (id: string) => void }> 
       </form>
       {error && <p className="text-xs text-rose-600" role="alert">{error}</p>}
 
-      {!equipo ? <div className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="w-4 h-4 animate-spin" /> Cargando…</div>
+      {!equipo ? (error ? null : <div className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="w-4 h-4 animate-spin" /> Cargando…</div>)
         : equipo.length === 0 ? <p className="text-sm text-slate-500">Todavía no hay nadie en el equipo.</p>
         : (
           <ul className="space-y-2">

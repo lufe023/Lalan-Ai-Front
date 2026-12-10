@@ -41,7 +41,8 @@ export const PropuestasLalan: React.FC<{ esSuperAdmin: boolean; version: number;
   const [ocupada, setOcupada] = useState<string | null>(null);
 
   const cargar = useCallback(async () => { setDatos(await api.get('/asistente/guias/propuestas')); }, []);
-  useEffect(() => { void cargar().catch(() => setDatos({ pendientes: [], resueltas: [] })); }, [cargar, version]);
+  // Si una recarga falla se queda lo que ya se veía; solo la primera vez queda vacío
+  useEffect(() => { void cargar().catch(() => setDatos((d) => d ?? { pendientes: [], resueltas: [] })); }, [cargar, version]);
 
   const resolver = async (id: string, aprobar: boolean, nota?: string) => {
     setOcupada(id);
@@ -50,8 +51,9 @@ export const PropuestasLalan: React.FC<{ esSuperAdmin: boolean; version: number;
       showToast(aprobar ? 'Aprobada' : 'Rechazada', aprobar ? 'Lalan ya lo usa con todos los salones.' : 'Le avisé a quien la propuso.', 'success');
       setRechazando(null);
       if (aprobar) onAprobada();
-      await cargar();
     } catch (e) { showToast('No se pudo', (e as Error)?.message || 'Inténtalo de nuevo.', 'warning'); }
+    // Ya quedó resuelta: si la lista no se recarga, no es un error de la aprobación
+    try { await cargar(); } catch { /* se queda la lista que había */ }
     finally { setOcupada(null); }
   };
 

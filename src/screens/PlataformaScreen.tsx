@@ -1,5 +1,5 @@
 import { AjustesLalanPlataforma } from '../components/plataforma/AjustesLalanPlataforma';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import {
   Globe2, RefreshCw, Smartphone, Tablet, Monitor, Clock, MousePointerClick, PlayCircle, Volume2, Maximize2, Repeat,
   CheckCircle2, Users, Eye, ArrowDownToLine, LogOut, ExternalLink, AlertTriangle, TrendingUp, TrendingDown,
@@ -207,6 +207,8 @@ export const PlataformaScreen: React.FC = () => {
     ? PESTANAS.filter((p) => (p.id === 'negocios' && permisosEquipo?.['negocios.ver']) || (p.id === 'lalan' && permisosEquipo?.['lalan.ensenar']))
     : PESTANAS), [esSoporte, permisosEquipo]);
   const [pestana, setPestana] = useState<Pestana>('negocios');
+  const puedeLalanRef = useRef(true);
+  puedeLalanRef.current = pestanas.some((p) => p.id === 'lalan');
   // Si lo que estaba abierto ya no le toca (le apagaron el permiso), va a la primera que sí
   useEffect(() => { if (pestanas.length && !pestanas.some((p) => p.id === pestana)) setPestana(pestanas[0].id); }, [pestanas, pestana]);
   const [vistaLalan, setVistaLalan] = useState<'uso' | 'sabe' | 'ajustes' | 'landing'>('uso');
@@ -229,6 +231,8 @@ export const PlataformaScreen: React.FC = () => {
       // «Propuesta a Lalan» (o su respuesta) abre Lalan → Lo que sabe hacer
       if (aviso === 'plataforma:guias') {
         try { sessionStorage.removeItem('lalan.abrirAviso'); } catch { /* nada */ }
+        // Sin «Enseñarle a Lalan» (se lo apagaron después de proponer) no hay a dónde llevarlo
+        if (!puedeLalanRef.current) return;
         setPestana('lalan');
         setVistaLalan('sabe');
         return;
