@@ -10,6 +10,8 @@ import { olvidarRutas } from '../../data/rutasLalan';
 import { iniciarGuia } from '../guias/GuiaEnCurso';
 import { MENSAJE_PASO } from '../guias/GrabadorRuta';
 import { PANTALLAS } from './UsoAppPanel';
+import { PropuestasLalan } from './PropuestasLalan';
+import { usePuedeEquipo } from '../../hooks/usePuedeEquipo';
 
 interface Guia {
   id: string; nombre: string; frases: string[]; modulo: string | null; porSede: boolean; explicacion: string;
@@ -17,6 +19,9 @@ interface Guia {
 }
 interface Catalogo { guias: Guia[]; modulos: { id: string; nombre: string }[]; sinTarea: { id: string; nombre: string }[] }
 interface Prueba { tarea: string | null; nombre: string | null; respuesta: string }
+/** Lo que vuelve cuando alguien del equipo guarda: una propuesta, no el catálogo */
+interface Propuesta { pendiente: true; mensaje: string }
+const esPropuesta = (r: unknown): r is Propuesta => !!r && typeof r === 'object' && (r as Propuesta).pendiente === true;
 
 type Dispositivo = 'pc' | 'movil';
 const ANCHO: Record<Dispositivo, number> = { pc: 1280, movil: 390 };
@@ -60,6 +65,11 @@ export const LoQueLalanSabeHacer: React.FC = () => {
   const [prueba, setPrueba] = useState<Prueba | null>(null);
   const [probando, setProbando] = useState(false);
   const [nombreNueva, setNombreNueva] = useState<string | null>(null);
+  // El equipo propone y el super admin aprueba: nada cambia en Lalan hasta entonces
+  const { esEquipo, esSuperAdmin } = usePuedeEquipo();
+  const [versionPropuestas, setVersionPropuestas] = useState(0);
+  // Lo mandado queda en la propuesta (abajo, «Lo que propusiste»): la ventana se cierra para no confundirlo con lo guardado
+  const propuesta = (r: Propuesta) => { showToast('Enviado al super admin', r.mensaje, 'success'); setTocado(false); setB(null); setVersionPropuestas((v) => v + 1); };
 
   const cargar = useCallback(async () => { setDatos(await api.get<Catalogo>('/asistente/guias/catalogo')); }, []);
   useEffect(() => { void cargar().catch((e) => showToast('No se pudo cargar', (e as Error)?.message || 'Inténtalo de nuevo.', 'warning')); }, [cargar, showToast]);
@@ -88,6 +98,13 @@ export const LoQueLalanSabeHacer: React.FC = () => {
   const nueva = async () => {
     const nombre = nombreNueva?.trim();
     if (!nombre || nombre.length < 2) return;
+    // El equipo arma la tarea completa antes de mandarla: una propuesta vacía no le sirve al super admin
+    if (esEquipo) {
+      setNombreNueva(null);
+      setB({ id: '', nombre, frases: [], modulo: null, porSede: false, explicacion: '', activa: true, origen: 'nueva', editada: false, ruta: null });
+      setTocado(true); setGrabando(null); setFrase('');
+      return;
+    }
     try {
       const c = await api.post<Catalogo>('/asistente/guias', { valores: { nombre, frases: [], explicacion: '' } });
       setDatos(c);
@@ -102,7 +119,10 @@ export const LoQueLalanSabeHacer: React.FC = () => {
     setOcupado(true);
     try {
       const { nombre, frases, explicacion, activa, modulo, porSede } = b;
-      const c = await api.put<Catalogo>(`/asistente/guias/${b.id}`, { valores: { nombre, frases, explicacion, activa, modulo, porSede, ruta: b.ruta?.length ? b.ruta : null } });
+      const valores = { nombre, frases, explicacion, activa, modulo, porSede, ruta: b.ruta?.length ? b.ruta : null };
+      const r = b.id ? await api.put<Catalogo | Propuesta>(`/asistente/guias/${b.id}`, { valores }) : await api.post<Catalogo | Propuesta>('/asistente/guias', { valores });
+      if (esPropuesta(r)) { propuesta(r); return; }
+      const c = r;
       setDatos(c);
       olvidarRutas();
       setB(c.guias.find((x) => x.id === b.id) ?? null);
@@ -114,10 +134,16 @@ export const LoQueLalanSabeHacer: React.FC = () => {
 
   const restaurar = async () => {
     if (!b) return;
-    const pregunta = b.origen === 'nueva' ? `¿Borrar la tarea «${b.nombre}»? Lalan deja de conocerla.` : `¿Volver «${b.nombre}» al original? Se pierde lo que cambiaste, también la ruta grabada.`;
+    // Una tarea nueva del equipo que aún no se mandó: solo se descarta
+    if (!b.id) { setB(null); setTocado(false); return; }
+    const pregunta = esEquipo
+      ? (b.origen === 'nueva' ? `¿Proponer borrar la tarea «${b.nombre}»? Sigue igual hasta que el super admin lo apruebe.` : `¿Proponer volver «${b.nombre}» al original? Sigue igual hasta que el super admin lo apruebe.`)
+      : b.origen === 'nueva' ? `¿Borrar la tarea «${b.nombre}»? Lalan deja de conocerla.` : `¿Volver «${b.nombre}» al original? Se pierde lo que cambiaste, también la ruta grabada.`;
     if (!(await confirmar(comoPregunta(pregunta)))) return;
     try {
-      const c = await api.delete<Catalogo>(`/asistente/guias/${b.id}`);
+      const r = await api.delete<Catalogo | Propuesta>(`/asistente/guias/${b.id}`);
+      if (esPropuesta(r)) { propuesta(r); return; }
+      const c = r;
       setDatos(c);
       olvidarRutas();
       setB(b.origen === 'nueva' ? null : c.guias.find((x) => x.id === b.id) ?? null);
@@ -156,8 +182,12 @@ export const LoQueLalanSabeHacer: React.FC = () => {
     <div className="space-y-3 text-slate-900 dark:text-neutral-100">
       <p className="text-[0.8125rem] text-slate-500 dark:text-neutral-400 leading-relaxed max-w-2xl">
         Lo que Lalan sabe enseñar <b>dentro de la app</b>: cómo lo pide la gente, qué explica ella y la ruta del botón «Llévame».
-        La ruta se graba a clics sobre la app. Lo que guardes aquí lo usa Lalan al momento con todos los salones.
+        {esEquipo
+          ? <> Lo que guardes le llega al super admin como propuesta: Lalan lo usa cuando él lo apruebe. La ruta del «Llévame» la graba él.</>
+          : <> La ruta se graba a clics sobre la app. Lo que guardes aquí lo usa Lalan al momento con todos los salones.</>}
       </p>
+
+      <PropuestasLalan esSuperAdmin={esSuperAdmin} version={versionPropuestas} onAprobada={() => { olvidarRutas(); void cargar().catch((e) => showToast('No se pudo recargar', (e as Error)?.message || 'Actualiza la pantalla.', 'warning')); }} />
 
       {datos.sinTarea.length > 0 && (
         <div className="flex items-start gap-2 p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-[0.8125rem]">
@@ -265,11 +295,11 @@ export const LoQueLalanSabeHacer: React.FC = () => {
                   {deApp.length > 0 && (
                     <button type="button" onClick={() => editar((x) => ({ ...x, ruta: deApp }))} className="px-3 py-1.5 rounded-full border border-slate-200 dark:border-neutral-700 text-[0.75rem] font-semibold cursor-pointer">Copiar para editar</button>
                   )}
-                  <button type="button" onClick={() => setGrabando(grabando ? null : { pantalla: ruta[ruta.length - 1]?.pantalla ?? deApp[0]?.pantalla ?? 'dashboard', disp: 'pc' })}
+                  {!esEquipo && <button type="button" onClick={() => setGrabando(grabando ? null : { pantalla: ruta[ruta.length - 1]?.pantalla ?? deApp[0]?.pantalla ?? 'dashboard', disp: 'pc' })}
                     className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--primary)] text-white text-[0.75rem] font-bold cursor-pointer">
                     <MousePointerClick className="w-3.5 h-3.5" /> {grabando ? 'Cerrar el grabador' : ruta.length ? 'Grabar más pasos' : 'Grabar ruta'}
-                  </button>
-                  {(b.ruta?.length || b.origen === 'app') && (
+                  </button>}
+                  {!esEquipo && (b.ruta?.length || b.origen === 'app') && (
                     <button type="button" onClick={probarRuta} className="flex items-center gap-1 px-3 py-1.5 rounded-full border border-slate-200 dark:border-neutral-700 text-[0.75rem] font-semibold cursor-pointer"><Play className="w-3.5 h-3.5" /> Probar el Llévame</button>
                   )}
                 </div>
@@ -342,8 +372,8 @@ export const LoQueLalanSabeHacer: React.FC = () => {
                   {b.origen === 'nueva' ? <><Trash2 className="w-4 h-4" /> Borrar tarea</> : <><RotateCcw className="w-4 h-4" /> Volver al original</>}
                 </button>
               ) : <span />}
-              <button type="button" onClick={() => void guardar()} disabled={ocupado || !tocado || b.nombre.trim().length < 2}
-                className="px-5 py-2 rounded-xl bg-[var(--primary)] text-white text-[0.8125rem] font-bold disabled:opacity-50 cursor-pointer">{ocupado ? 'Guardando…' : 'Guardar'}</button>
+              <button type="button" onClick={() => void guardar()} disabled={ocupado || !tocado || b.nombre.trim().length < 2 || (esEquipo && !b.frases.length && !b.explicacion?.trim())}
+                className="px-5 py-2 rounded-xl bg-[var(--primary)] text-white text-[0.8125rem] font-bold disabled:opacity-50 cursor-pointer">{ocupado ? 'Guardando…' : esEquipo ? 'Mandar al super admin' : 'Guardar'}</button>
             </div>
           </div>
         )}

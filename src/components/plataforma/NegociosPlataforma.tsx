@@ -17,6 +17,7 @@ import { InstruccionesLalan } from './InstruccionesLalan';
 import { MediosDelEjemplo, SalonEjemplo } from './SalonEjemplo';
 import { Paginas } from '../avisos/Paginas';
 import { BotonAtras } from '../ui/BotonAtras';
+import { usePuedeEquipo } from '../../hooks/usePuedeEquipo';
 
 /** 809-555-1234 → 18095551234, para wa.me */
 const digitosWa = (t: string) => {
@@ -284,8 +285,12 @@ const PagoCliente: React.FC<{ d: NegocioDetalle; soloSoporte?: boolean; onGuarda
   </>);
 };
 
-const Detalle: React.FC<{ id: string; planes: PlanLalan[]; catalogo: CatalogoModulos; onCerrar: () => void; onCambio: () => void; soloSoporte?: boolean }> = ({ id, planes, catalogo, onCerrar, onCambio, soloSoporte }) => {
+const Detalle: React.FC<{ id: string; planes: PlanLalan[]; catalogo: CatalogoModulos; onCerrar: () => void; onCambio: () => void }> = ({ id, planes, catalogo, onCerrar, onCambio }) => {
   const { confirmar, modalConfirmar } = useConfirmar();
+  // El equipo de Lalan ve y toca solo lo que el super admin le encendió (Plataforma → Equipo)
+  const { puede, esSuperAdmin } = usePuedeEquipo();
+  const sinPlan = !puede('negocios.plan');
+  const sinPagos = !puede('negocios.pagos');
   const [d, setD] = useState<NegocioDetalle | null>(null);
   const [notas, setNotas] = useState('');
   const [clave, setClave] = useState<ClaveNueva | null>(null);
@@ -366,11 +371,11 @@ const Detalle: React.FC<{ id: string; planes: PlanLalan[]; catalogo: CatalogoMod
           {d.registroPropio && <p className="text-[0.75rem] font-semibold text-sky-700 dark:text-sky-400">Se registró sola desde la página{d.planElegido ? ` · eligió el plan «${d.planElegido}»` : ''}</p>}
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <button type="button" onClick={() => setParaEntrar(paraEntrar ? null : { motivo: '', cambiar: false })} disabled={entrando} aria-expanded={!!paraEntrar}
+          {puede('negocios.entrar') && <button type="button" onClick={() => setParaEntrar(paraEntrar ? null : { motivo: '', cambiar: false })} disabled={entrando} aria-expanded={!!paraEntrar}
             className="px-3 py-1.5 rounded-xl text-[0.75rem] font-bold flex items-center gap-1 bg-amber-500 text-white hover:bg-amber-600 disabled:opacity-50 cursor-pointer" title="Abrir su app para configurarle especialistas, moneda, ajustes…">
             {entrando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <LifeBuoy className="w-3.5 h-3.5" />} Entrar a su salón
-          </button>
-          <button type="button" disabled={soloSoporte} onClick={async () => { if (!d.activo || (await confirmar(comoPregunta(`¿Suspender ${d.nombre}? Nadie de ese salón podrá entrar hasta que lo actives.`)))) void guardar({ active: !d.activo }); }}
+          </button>}
+          <button type="button" disabled={!esSuperAdmin} title={esSuperAdmin ? undefined : 'Suspender un salón lo hace solo el super admin'} onClick={async () => { if (!d.activo || (await confirmar(comoPregunta(`¿Suspender ${d.nombre}? Nadie de ese salón podrá entrar hasta que lo actives.`)))) void guardar({ active: !d.activo }); }}
             className={`px-3 py-1.5 rounded-xl text-[0.75rem] font-bold flex items-center gap-1 cursor-pointer ${d.activo ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
             <Power className="w-3.5 h-3.5" /> {d.activo ? 'Activo' : 'Suspendido'}
           </button>
@@ -390,13 +395,14 @@ const Detalle: React.FC<{ id: string; planes: PlanLalan[]; catalogo: CatalogoMod
             <input autoFocus required minLength={5} maxLength={300} value={paraEntrar.motivo} onChange={(e) => setParaEntrar({ ...paraEntrar, motivo: e.target.value })}
               placeholder="Ej.: Configurar la caja que pidió por WhatsApp" className={campo} />
           </label>
-          <label className="flex items-start gap-2.5 cursor-pointer">
+          {puede('negocios.cambiar') && <label className="flex items-start gap-2.5 cursor-pointer">
             <IOSToggle checked={paraEntrar.cambiar} onChange={(v) => setParaEntrar({ ...paraEntrar, cambiar: v })} ariaLabel="Necesito cambiar algo" />
             <span className="text-[0.75rem] text-slate-600 dark:text-neutral-300 leading-snug">
               <b className="text-slate-800 dark:text-white">Necesito cambiar algo</b><br />
               {paraEntrar.cambiar ? 'Lo que cambies se guarda en su salón y queda en su bitácora con tu nombre.' : 'Entras solo a mirar: ves todo y no puedes cambiar nada.'}
             </span>
-          </label>
+          </label>}
+          {!puede('negocios.cambiar') && <p className="text-[0.75rem] text-slate-600 dark:text-neutral-300">Entras solo a mirar: ves todo y no puedes cambiar nada.{puede('lalan.conversar') ? ' Sí puedes hablar con Lalan.' : ''}</p>}
           <button type="submit" disabled={entrando || paraEntrar.motivo.trim().length < 5}
             className="w-full py-2 rounded-xl bg-amber-500 text-white text-[0.8125rem] font-bold disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer">
             {entrando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <LifeBuoy className="w-3.5 h-3.5" />} {paraEntrar.cambiar ? 'Entrar para ayudar' : 'Entrar a mirar'}
@@ -409,18 +415,18 @@ const Detalle: React.FC<{ id: string; planes: PlanLalan[]; catalogo: CatalogoMod
       <div className="grid lg:grid-cols-2 gap-4">
         <div className="space-y-2">
           <div className="text-[0.75rem] font-bold uppercase tracking-wider text-slate-500">Plan</div>
-          {soloSoporte ? <div className={campo}>{d.plan?.nombre ?? 'Sin plan'}</div> : (
+          {sinPlan ? <div className={campo}>{d.plan?.nombre ?? 'Sin plan'}</div> : (
           <select value={d.plan?.id ?? ''} onChange={(e) => void cambiarPlan(e.target.value)} className={campo}>
             {planes.map((p) => <option key={p.id} value={p.id}>{p.nombre}{p.activo ? '' : ' (retirado)'}</option>)}
           </select>)}
-          <PromocionCliente d={d} planes={planes} soloSoporte={soloSoporte} onGuardar={guardar} />
-          <PagoCliente d={d} soloSoporte={soloSoporte} onGuardar={guardar} />
+          <PromocionCliente d={d} planes={planes} soloSoporte={sinPlan} onGuardar={guardar} />
+          <PagoCliente d={d} soloSoporte={sinPagos} onGuardar={guardar} />
           <div className="text-[0.75rem] font-bold uppercase tracking-wider text-slate-500 pt-2">Uso</div>
           <UsoDelPlan uso={d.uso} limites={d.efectivo.limites} cupo={d.efectivo.cupo} />
           {!!d.porCobrar && (
             <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-900 text-[0.75rem] text-orange-800 dark:text-orange-200">
               <span><b>Por cobrar: {d.porCobrar.toLocaleString('es-DO')} respuestas adelantadas{d.porCobrarMonto ? ` (${d.porCobrarMonto.toLocaleString('es-DO')} pesos)` : ''}</b> que no devolvió al cambiar de plan.</span>
-              {!soloSoporte && <button type="button" onClick={async () => { if ((await confirmar(comoPregunta(`¿Ya le cobraste las ${d.porCobrar!.toLocaleString('es-DO')} respuestas adelantadas a ${d.nombre}? Se borran de por cobrar.`)))) void guardar({ adelantoCobrado: true }); }}
+              {!sinPagos && <button type="button" onClick={async () => { if ((await confirmar(comoPregunta(`¿Ya le cobraste las ${d.porCobrar!.toLocaleString('es-DO')} respuestas adelantadas a ${d.nombre}? Se borran de por cobrar.`)))) void guardar({ adelantoCobrado: true }); }}
                 className="px-2.5 py-1 rounded-lg bg-white dark:bg-neutral-900 border border-orange-300 font-bold cursor-pointer">Marcar cobrado</button>}
             </div>
           )}
@@ -432,7 +438,7 @@ const Detalle: React.FC<{ id: string; planes: PlanLalan[]; catalogo: CatalogoMod
           )}
           {d.terminos && <TerminosAceptados {...d.terminos} />}
           {!!d.efectivo.mensajesExtra && <p className="text-[0.75rem] text-emerald-600">Este mes tiene {d.efectivo.mensajesExtra.toLocaleString('es-DO')} respuestas extra de paquetes (ya sumadas).</p>}
-          {!soloSoporte && !!d.efectivo.paquetes?.length && (
+          {!sinPlan && !!d.efectivo.paquetes?.length && (
             <div className="flex flex-wrap gap-1.5 pt-1">
               {d.efectivo.paquetes.map((p) => (
                 <button key={p.respuestas} type="button" onClick={() => void agregarPaquete(p.respuestas, p.precio)}
@@ -453,7 +459,7 @@ const Detalle: React.FC<{ id: string; planes: PlanLalan[]; catalogo: CatalogoMod
               return (
                 <label key={r} className="space-y-1 block">
                   <span className="text-[0.75rem] text-slate-500">{NOMBRE_RECURSO[r]}</span>
-                  <input type="number" min={0} disabled={soloSoporte} defaultValue={propio ?? ''} placeholder={delPlan === null ? 'Plan: sin límite' : `Plan: ${delPlan}`}
+                  <input type="number" min={0} disabled={sinPlan} defaultValue={propio ?? ''} placeholder={delPlan === null ? 'Plan: sin límite' : `Plan: ${delPlan}`}
                     onBlur={(e) => { const v = e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))); if (v !== propio) void guardar({ [campoApi]: v }); }}
                     className={campo} />
                 </label>
@@ -461,21 +467,21 @@ const Detalle: React.FC<{ id: string; planes: PlanLalan[]; catalogo: CatalogoMod
             })}
             <label className="space-y-1 block">
               <span className="text-[0.75rem] text-slate-500">Preguntas a Lalan por persona al día</span>
-              <input type="number" min={0} disabled={soloSoporte} defaultValue={d.limitesPropios.preguntasDia ?? ''} placeholder={limitePlan?.preguntasDia == null ? 'Plan: el tope general' : `Plan: ${limitePlan.preguntasDia}`}
+              <input type="number" min={0} disabled={sinPlan} defaultValue={d.limitesPropios.preguntasDia ?? ''} placeholder={limitePlan?.preguntasDia == null ? 'Plan: el tope general' : `Plan: ${limitePlan.preguntasDia}`}
                 onBlur={(e) => { const v = e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))); if (v !== (d.limitesPropios.preguntasDia ?? null)) void guardar({ limitePreguntasDia: v }); }}
                 className={campo} />
             </label>
             {/* Llamadas extra para este salón (el módulo se le da en «Módulos»): vacío = las del plan */}
             <label className="space-y-1 block">
               <span className="text-[0.75rem] text-slate-500">Llamadas de Lalan al mes</span>
-              <input type="number" min={0} disabled={soloSoporte} defaultValue={d.limitesPropios.llamadasMes ?? ''} placeholder={limitePlan?.llamadasMes == null ? 'Plan: sin tope' : `Plan: ${limitePlan.llamadasMes}`}
+              <input type="number" min={0} disabled={sinPlan} defaultValue={d.limitesPropios.llamadasMes ?? ''} placeholder={limitePlan?.llamadasMes == null ? 'Plan: sin tope' : `Plan: ${limitePlan.llamadasMes}`}
                 onBlur={(e) => { const v = e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))); if (v !== (d.limitesPropios.llamadasMes ?? null)) void guardar({ limiteLlamadasMes: v }); }}
                 className={campo} />
             </label>
             {/* Notas de voz a clientas (el módulo se le da en «Módulos»): vacío = las del plan */}
             <label className="space-y-1 block">
               <span className="text-[0.75rem] text-slate-500">Notas de voz de Lalan al mes</span>
-              <input type="number" min={0} disabled={soloSoporte} defaultValue={d.limitesPropios.notasVozMes ?? ''} placeholder={limitePlan?.notasVozMes == null ? 'Plan: sin tope' : `Plan: ${limitePlan.notasVozMes}`}
+              <input type="number" min={0} disabled={sinPlan} defaultValue={d.limitesPropios.notasVozMes ?? ''} placeholder={limitePlan?.notasVozMes == null ? 'Plan: sin tope' : `Plan: ${limitePlan.notasVozMes}`}
                 onBlur={(e) => { const v = e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))); if (v !== (d.limitesPropios.notasVozMes ?? null)) void guardar({ limiteNotasVozMes: v }); }}
                 className={campo} />
             </label>
@@ -485,16 +491,16 @@ const Detalle: React.FC<{ id: string; planes: PlanLalan[]; catalogo: CatalogoMod
 
       <div className="space-y-2">
         <div className="text-[0.75rem] font-bold uppercase tracking-wider text-slate-500">Módulos de este cliente <span className="normal-case font-normal">(toca para darle uno de más o quitarle uno de su plan)</span></div>
-        <div className={soloSoporte ? 'pointer-events-none' : ''}><Excepciones d={d} catalogo={catalogo} planModulos={planModulos} onCambio={(extra, quitados) => void guardar({ modulosExtra: extra, modulosQuitados: quitados })} /></div>
+        <div className={sinPlan ? 'pointer-events-none opacity-60' : ''} inert={sinPlan || undefined} aria-disabled={sinPlan || undefined}><Excepciones d={d} catalogo={catalogo} planModulos={planModulos} onCambio={(extra, quitados) => void guardar({ modulosExtra: extra, modulosQuitados: quitados })} /></div>
       </div>
 
       <CanalesCliente key={`salud-${versionCanales}`} negocioId={id} />
       <div className="grid lg:grid-cols-2 gap-4">
-        <EditorCanales negocioId={id} alGuardar={() => setVersionCanales((v) => v + 1)} />
-        <LineasTelefonicas negocioId={id} />
+        {puede('negocios.canales') && <EditorCanales negocioId={id} alGuardar={() => setVersionCanales((v) => v + 1)} />}
+        {puede('negocios.lineas') && <LineasTelefonicas negocioId={id} />}
       </div>
 
-      {!soloSoporte && <InstruccionesLalan key={id} negocioId={id} sedes={d.sedes} />}
+      {esSuperAdmin && <InstruccionesLalan key={id} negocioId={id} sedes={d.sedes} />}
 
       <div className="grid lg:grid-cols-2 gap-4">
         <div className="space-y-2">
@@ -503,7 +509,7 @@ const Detalle: React.FC<{ id: string; planes: PlanLalan[]; catalogo: CatalogoMod
             <div key={u.id} className={`flex items-center gap-2 text-[0.8125rem] ${u.active ? '' : 'opacity-50'}`}>
               <div className="flex-1 min-w-0"><b>{u.name}</b> <span className="text-slate-400">· {u.role === 'admin' ? 'Administración' : u.role === 'assistant' ? 'Asistente' : u.role}</span>
                 <div className="text-[0.75rem] text-slate-500 truncate">{[u.usuario, u.email].filter(Boolean).join(' · ')}{u.debeCambiarClave && <span className="text-amber-600"> · aún no entra</span>}{u.email && !u.correoConfirmadoEn && <span className="text-amber-600"> · correo sin confirmar</span>}</div></div>
-              <button type="button" onClick={() => void nuevaClave(u)} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-800 cursor-pointer" title="Clave temporal nueva"><KeyRound className="w-3.5 h-3.5 text-slate-500" /></button>
+              {puede('negocios.claves') && <button type="button" onClick={() => void nuevaClave(u)} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-800 cursor-pointer" title="Clave temporal nueva"><KeyRound className="w-3.5 h-3.5 text-slate-500" /></button>}
             </div>
           ))}
         </div>
@@ -521,17 +527,17 @@ const Detalle: React.FC<{ id: string; planes: PlanLalan[]; catalogo: CatalogoMod
             <div key={s.id} className="flex items-center gap-1.5 text-[0.8125rem]">
               <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <span className="min-w-0 truncate">{s.name}{s.address && <span className="text-slate-400"> · {s.address}</span>}</span>
-              {!soloSoporte && <button type="button" onClick={() => setEditandoSede({ id: s.id, nombre: s.name })} className="ml-auto p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-800 cursor-pointer shrink-0" title="Cambiar el nombre"><Pencil className="w-3.5 h-3.5 text-slate-500" /></button>}
+              {!sinPlan && <button type="button" onClick={() => setEditandoSede({ id: s.id, nombre: s.name })} className="ml-auto p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-800 cursor-pointer shrink-0" title="Cambiar el nombre"><Pencil className="w-3.5 h-3.5 text-slate-500" /></button>}
             </div>
           ))}
-          {!soloSoporte && <div className="flex gap-2">
+          {!sinPlan && <div className="flex gap-2">
             <input value={sede} onChange={(e) => setSede(e.target.value)} placeholder="Nueva sede (ej.: Naco)" className={campo} />
             <button type="button" onClick={() => void agregarSede()} className="px-3 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[0.75rem] font-bold cursor-pointer shrink-0">Agregar</button>
           </div>}
         </div>
       </div>
 
-      {!soloSoporte && (
+      {esSuperAdmin && (
         <div className={`p-3 rounded-xl border space-y-3 ${d.esEjemplo ? 'border-[var(--primary)]/40 bg-[var(--primary)]/5' : 'border-slate-200 dark:border-neutral-700'}`}>
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -544,7 +550,7 @@ const Detalle: React.FC<{ id: string; planes: PlanLalan[]; catalogo: CatalogoMod
         </div>
       )}
 
-      {!soloSoporte && <div className="space-y-1.5">
+      {!sinPlan && <div className="space-y-1.5">
         <div className="text-[0.75rem] font-bold uppercase tracking-wider text-slate-500">Tus notas (el salón no las ve)</div>
         <textarea value={notas} onChange={(e) => setNotas(e.target.value)} rows={2} className={campo} />
         {notas !== (d.notasPlataforma ?? '') && (
@@ -644,7 +650,8 @@ function useAncho(): boolean {
 type Panel = { tipo: 'ficha'; id: string } | { tipo: 'nuevo' } | { tipo: 'ejemplo' } | null;
 
 /** Los clientes de Lalan: buscar, filtrar, y la ficha al lado (crear, cambiar de plan, excepciones, suspender) */
-export const NegociosPlataforma: React.FC<{ prellenado: PrellenadoNegocio | null; onPrellenadoUsado: () => void; soloSoporte?: boolean; abrirId?: string | null }> = ({ prellenado, onPrellenadoUsado, soloSoporte, abrirId }) => {
+export const NegociosPlataforma: React.FC<{ prellenado: PrellenadoNegocio | null; onPrellenadoUsado: () => void; abrirId?: string | null }> = ({ prellenado, onPrellenadoUsado, abrirId }) => {
+  const { puede, esSuperAdmin, alcance } = usePuedeEquipo();
   const [datos, setDatos] = useState<PaginaNegocios | null>(null);
   const [cargando, setCargando] = useState(false);
   const [planes, setPlanes] = useState<PlanLalan[]>([]);
@@ -665,10 +672,10 @@ export const NegociosPlataforma: React.FC<{ prellenado: PrellenadoNegocio | null
 
   useEffect(() => {
     Promise.all([
-      soloSoporte ? Promise.resolve([] as PlanLalan[]) : api.get<PlanLalan[]>('/plataforma/planes'),
-      soloSoporte ? api.get<CatalogoModulos>('/mi-plan/modulos') : api.get<CatalogoModulos>('/plataforma/planes/modulos'),
+      api.get<PlanLalan[]>('/plataforma/planes'),
+      api.get<CatalogoModulos>('/plataforma/planes/modulos'),
     ]).then(([p, c]) => { setPlanes(p); setCatalogo(c); }).catch((e) => setError((e as Error).message));
-  }, [soloSoporte]);
+  }, []);
 
   const pedido = useRef(0);
   const cargar = useCallback(async () => {
@@ -706,7 +713,8 @@ export const NegociosPlataforma: React.FC<{ prellenado: PrellenadoNegocio | null
   const nombreAbierto = abierto ? datos?.items.find((n) => n.id === abierto)?.nombre : undefined;
   const hayFiltros = !!q || !!plan || filtro !== 'todos';
 
-  if (error && !datos) return <p className="text-xs text-rose-600">{error}</p>;
+  // Sin catálogo de planes la ficha no se puede armar: se dice por qué en vez de cargar sin fin
+  if (error && (!datos || !catalogo)) return <p className="text-xs text-rose-600">{error}</p>;
   if (!datos || !catalogo) return <div className="flex items-center gap-2 text-xs text-slate-500"><Loader2 className="w-4 h-4 animate-spin" /> Cargando clientes…</div>;
 
   // La ficha: en la computadora ancha va al lado de la lista (y la lista sigue a la vista); en el teléfono y la tableta, encima de todo
@@ -727,7 +735,7 @@ export const NegociosPlataforma: React.FC<{ prellenado: PrellenadoNegocio | null
                   onCreado={(c, id) => { setClave(c); onPrellenadoUsado(); setPanel({ tipo: 'ficha', id }); void cargar(); }} />
               )}
               {panel.tipo === 'ejemplo' && <SalonEjemplo onCerrar={cerrar} onCambio={() => void cargar()} onAbrirFicha={(id) => setPanel({ tipo: 'ficha', id })} />}
-              {panel.tipo === 'ficha' && <Detalle key={panel.id} id={panel.id} planes={planes} catalogo={catalogo} soloSoporte={soloSoporte} onCerrar={cerrar} onCambio={() => void cargar()} />}
+              {panel.tipo === 'ficha' && <Detalle key={panel.id} id={panel.id} planes={planes} catalogo={catalogo} onCerrar={cerrar} onCambio={() => void cargar()} />}
             </div>
           </aside>
         </>
@@ -742,11 +750,11 @@ export const NegociosPlataforma: React.FC<{ prellenado: PrellenadoNegocio | null
       <section ref={lista} aria-label="Clientes" className={`space-y-3 min-w-0 scroll-mt-4 ${conPanel ? 'xl:w-[400px] 2xl:w-[460px] xl:shrink-0' : 'xl:flex-1'}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[0.8125rem] text-slate-500 dark:text-neutral-400">
-            <b className="text-slate-900 dark:text-white">{(datos.conteos.todos ?? datos.total).toLocaleString('es-DO')}</b> {datos.conteos.todos === 1 ? 'cliente' : 'clientes'}{datos.conteos.activos !== undefined && <> · {datos.conteos.activos.toLocaleString('es-DO')} activos</>}
+            <b className="text-slate-900 dark:text-white">{(datos.conteos.todos ?? datos.total).toLocaleString('es-DO')}</b> {datos.conteos.todos === 1 ? 'cliente' : 'clientes'}{datos.conteos.activos !== undefined && <> · {datos.conteos.activos.toLocaleString('es-DO')} activos</>}{!esSuperAdmin && alcance === 'suyos' && <> · solo los que atiendes</>}
           </p>
-          {!soloSoporte && (
+          {(esSuperAdmin || puede('negocios.crear')) && (
             <div className="flex flex-wrap justify-end gap-2">
-              <button type="button" onClick={() => setPanel({ tipo: 'ejemplo' })} title="Preparar salón de ejemplo" className="h-9 px-3 rounded-xl border border-[var(--primary)]/50 text-[var(--primary)] text-[0.8125rem] font-bold flex items-center gap-1 cursor-pointer hover:bg-[var(--primary)]/5"><Sparkles className="w-4 h-4" /><span className={conPanel ? 'xl:hidden' : ''}>Salón de ejemplo</span></button>
+              {esSuperAdmin && <button type="button" onClick={() => setPanel({ tipo: 'ejemplo' })} title="Preparar salón de ejemplo" className="h-9 px-3 rounded-xl border border-[var(--primary)]/50 text-[var(--primary)] text-[0.8125rem] font-bold flex items-center gap-1 cursor-pointer hover:bg-[var(--primary)]/5"><Sparkles className="w-4 h-4" /><span className={conPanel ? 'xl:hidden' : ''}>Salón de ejemplo</span></button>}
               <button type="button" onClick={() => setPanel({ tipo: 'nuevo' })} className="h-9 px-3 rounded-xl bg-[var(--primary)] text-white text-[0.8125rem] font-bold flex items-center gap-1 cursor-pointer"><Plus className="w-4 h-4" /> Nuevo cliente</button>
             </div>
           )}

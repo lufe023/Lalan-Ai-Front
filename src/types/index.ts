@@ -30,6 +30,8 @@ export interface UserProfile {
   rolNombre?: string | null;
   /** Super admin y soporte sin verificación en dos pasos: la app se la pide antes de seguir */
   configurarDosPasos?: boolean;
+  /** Solo el equipo de Lalan (rol support): su perfil, lo que tiene encendido y si ve todos los salones o los suyos */
+  equipo?: ResumenEquipo | null;
   permissions: {
     canViewMetrics: boolean;
     canManageBots: boolean;
@@ -846,3 +848,10 @@ export interface SystemLog {
 
 export type MetodoAdelanto = 'transfer' | 'card' | 'cash' | 'link' | 'other';
 export type EstadoAdelanto = 'esperando' | 'comprobante' | 'pagado' | 'vencido';
+
+/** Lo que el super admin le encendió a alguien del equipo de Lalan (Plataforma → Equipo) */
+export interface ResumenEquipo {
+  perfil: 'soporte' | 'socio';
+  permisos: Record<string, boolean>;
+  alcance: 'todos' | 'suyos';
+}
