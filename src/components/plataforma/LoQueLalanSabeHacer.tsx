@@ -136,7 +136,9 @@ export const LoQueLalanSabeHacer: React.FC = () => {
     if (!b) return;
     // Una tarea nueva del equipo que aún no se mandó: solo se descarta
     if (!b.id) { setB(null); setTocado(false); return; }
-    const pregunta = b.origen === 'nueva' ? `¿Borrar la tarea «${b.nombre}»? Lalan deja de conocerla.` : `¿Volver «${b.nombre}» al original? Se pierde lo que cambiaste, también la ruta grabada.`;
+    const pregunta = esEquipo
+      ? (b.origen === 'nueva' ? `¿Proponer borrar la tarea «${b.nombre}»? Sigue igual hasta que el super admin lo apruebe.` : `¿Proponer volver «${b.nombre}» al original? Sigue igual hasta que el super admin lo apruebe.`)
+      : b.origen === 'nueva' ? `¿Borrar la tarea «${b.nombre}»? Lalan deja de conocerla.` : `¿Volver «${b.nombre}» al original? Se pierde lo que cambiaste, también la ruta grabada.`;
     if (!(await confirmar(comoPregunta(pregunta)))) return;
     try {
       const r = await api.delete<Catalogo | Propuesta>(`/asistente/guias/${b.id}`);
@@ -370,7 +372,7 @@ export const LoQueLalanSabeHacer: React.FC = () => {
                   {b.origen === 'nueva' ? <><Trash2 className="w-4 h-4" /> Borrar tarea</> : <><RotateCcw className="w-4 h-4" /> Volver al original</>}
                 </button>
               ) : <span />}
-              <button type="button" onClick={() => void guardar()} disabled={ocupado || !tocado || b.nombre.trim().length < 2}
+              <button type="button" onClick={() => void guardar()} disabled={ocupado || !tocado || b.nombre.trim().length < 2 || (esEquipo && !b.frases.length && !b.explicacion?.trim())}
                 className="px-5 py-2 rounded-xl bg-[var(--primary)] text-white text-[0.8125rem] font-bold disabled:opacity-50 cursor-pointer">{ocupado ? 'Guardando…' : esEquipo ? 'Mandar al super admin' : 'Guardar'}</button>
             </div>
           </div>

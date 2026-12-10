@@ -491,7 +491,7 @@ const Detalle: React.FC<{ id: string; planes: PlanLalan[]; catalogo: CatalogoMod
 
       <div className="space-y-2">
         <div className="text-[0.75rem] font-bold uppercase tracking-wider text-slate-500">Módulos de este cliente <span className="normal-case font-normal">(toca para darle uno de más o quitarle uno de su plan)</span></div>
-        <div className={sinPlan ? 'pointer-events-none' : ''}><Excepciones d={d} catalogo={catalogo} planModulos={planModulos} onCambio={(extra, quitados) => void guardar({ modulosExtra: extra, modulosQuitados: quitados })} /></div>
+        <div className={sinPlan ? 'pointer-events-none opacity-60' : ''} inert={sinPlan || undefined} aria-disabled={sinPlan || undefined}><Excepciones d={d} catalogo={catalogo} planModulos={planModulos} onCambio={(extra, quitados) => void guardar({ modulosExtra: extra, modulosQuitados: quitados })} /></div>
       </div>
 
       <CanalesCliente key={`salud-${versionCanales}`} negocioId={id} />
@@ -713,7 +713,8 @@ export const NegociosPlataforma: React.FC<{ prellenado: PrellenadoNegocio | null
   const nombreAbierto = abierto ? datos?.items.find((n) => n.id === abierto)?.nombre : undefined;
   const hayFiltros = !!q || !!plan || filtro !== 'todos';
 
-  if (error && !datos) return <p className="text-xs text-rose-600">{error}</p>;
+  // Sin catálogo de planes la ficha no se puede armar: se dice por qué en vez de cargar sin fin
+  if (error && (!datos || !catalogo)) return <p className="text-xs text-rose-600">{error}</p>;
   if (!datos || !catalogo) return <div className="flex items-center gap-2 text-xs text-slate-500"><Loader2 className="w-4 h-4 animate-spin" /> Cargando clientes…</div>;
 
   // La ficha: en la computadora ancha va al lado de la lista (y la lista sigue a la vista); en el teléfono y la tableta, encima de todo

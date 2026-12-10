@@ -38,23 +38,25 @@ export const PropuestasLalan: React.FC<{ esSuperAdmin: boolean; version: number;
   const { showToast } = useApp();
   const [datos, setDatos] = useState<{ pendientes: PropuestaGuia[]; resueltas: PropuestaGuia[] } | null>(null);
   const [rechazando, setRechazando] = useState<{ id: string; nota: string } | null>(null);
-  const [ocupada, setOcupada] = useState<string | null>(null);
+  // Varias a la vez: cada una con su propio «ocupada»
+  const [ocupadas, setOcupadas] = useState<Set<string>>(new Set());
+  const ocupada = (id: string) => ocupadas.has(id);
 
   const cargar = useCallback(async () => { setDatos(await api.get('/asistente/guias/propuestas')); }, []);
   // Si una recarga falla se queda lo que ya se veía; solo la primera vez queda vacío
   useEffect(() => { void cargar().catch(() => setDatos((d) => d ?? { pendientes: [], resueltas: [] })); }, [cargar, version]);
 
   const resolver = async (id: string, aprobar: boolean, nota?: string) => {
-    setOcupada(id);
+    setOcupadas((s) => new Set(s).add(id));
     try {
       await api.post(`/asistente/guias/propuestas/${id}`, { aprobar, nota: nota?.trim() || undefined });
       showToast(aprobar ? 'Aprobada' : 'Rechazada', aprobar ? 'Lalan ya lo usa con todos los salones.' : 'Le avisé a quien la propuso.', 'success');
-      setRechazando(null);
+      setRechazando((r) => (r?.id === id ? null : r));
       if (aprobar) onAprobada();
     } catch (e) { showToast('No se pudo', (e as Error)?.message || 'Inténtalo de nuevo.', 'warning'); }
     // Ya quedó resuelta: si la lista no se recarga, no es un error de la aprobación
     try { await cargar(); } catch { /* se queda la lista que había */ }
-    finally { setOcupada(null); }
+    finally { setOcupadas((s) => { const n = new Set(s); n.delete(id); return n; }); }
   };
 
   if (!datos) return null;
@@ -83,13 +85,13 @@ export const PropuestasLalan: React.FC<{ esSuperAdmin: boolean; version: number;
             <div className="flex gap-2">
               <input autoFocus value={rechazando.nota} maxLength={500} onChange={(e) => setRechazando({ id: p.id, nota: e.target.value })} placeholder="Por qué no (le llega a quien la propuso)"
                 className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-[0.8125rem]" />
-              <button type="button" disabled={ocupada === p.id} onClick={() => void resolver(p.id, false, rechazando.nota)} className="px-3 rounded-lg bg-rose-600 text-white text-[0.75rem] font-bold cursor-pointer disabled:opacity-50">Rechazar</button>
+              <button type="button" disabled={ocupada(p.id)} onClick={() => void resolver(p.id, false, rechazando.nota)} className="px-3 rounded-lg bg-rose-600 text-white text-[0.75rem] font-bold cursor-pointer disabled:opacity-50">Rechazar</button>
               <button type="button" onClick={() => setRechazando(null)} className="px-2 text-[0.75rem] text-slate-500 cursor-pointer">Cancelar</button>
             </div>
           ) : (
             <div className="flex gap-2">
-              <button type="button" disabled={ocupada === p.id} onClick={() => void resolver(p.id, true)} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[0.75rem] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50">
-                {ocupada === p.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />} Aprobar
+              <button type="button" disabled={ocupada(p.id)} onClick={() => void resolver(p.id, true)} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[0.75rem] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50">
+                {ocupada(p.id) ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />} Aprobar
               </button>
               <button type="button" onClick={() => setRechazando({ id: p.id, nota: '' })} className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-neutral-700 text-[0.75rem] font-bold flex items-center gap-1 cursor-pointer"><X className="w-3.5 h-3.5" /> No aprobar</button>
             </div>

@@ -61,7 +61,9 @@ const SalonesDe: React.FC<{ m: Miembro; nombres: Map<string, string>; onCambio: 
 /** Lo que hizo en Plataforma y dentro de los salones, con el salón para abrir su ficha */
 const LoQueHizo: React.FC<{ id: string; onAbrirNegocio?: (id: string) => void }> = ({ id, onAbrirNegocio }) => {
   const [hechos, setHechos] = useState<Hecho[] | null>(null);
-  useEffect(() => { api.get<Hecho[]>(`/plataforma/soporte/${id}/actividad`).then(setHechos).catch(() => setHechos([])); }, [id]);
+  const [fallo, setFallo] = useState('');
+  useEffect(() => { api.get<Hecho[]>(`/plataforma/soporte/${id}/actividad`).then(setHechos).catch((e) => setFallo((e as Error)?.message || 'No se pudo cargar lo que hizo.')); }, [id]);
+  if (fallo) return <p className="text-xs text-rose-600" role="alert">{fallo}</p>;
   if (!hechos) return <div className="flex items-center gap-2 text-xs text-slate-500"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Cargando…</div>;
   if (!hechos.length) return <p className="text-xs text-slate-500">Todavía no ha hecho nada.</p>;
   return (
@@ -72,7 +74,7 @@ const LoQueHizo: React.FC<{ id: string; onAbrirNegocio?: (id: string) => void }>
           <span>{h.que}</span>
           {h.negocio && (onAbrirNegocio
             ? <button type="button" onClick={() => onAbrirNegocio(h.negocio!.id)} className="font-semibold text-[var(--primary)] hover:underline cursor-pointer">{h.negocio.nombre ?? 'su salón'}</button>
-            : <b>{h.negocio.nombre}</b>)}
+            : <b>{h.negocio.nombre ?? 'su salón'}</b>)}
           {h.motivo && <span className="text-slate-500">· «{h.motivo}»</span>}
         </li>
       ))}
@@ -149,7 +151,8 @@ export const EquipoSoporte: React.FC<{ onAbrirNegocio?: (id: string) => void }> 
       if (aviso) showToast('Listo', aviso, 'success');
     } catch (e) {
       showToast('No se pudo guardar', (e as Error)?.message || 'Inténtalo de nuevo.', 'warning');
-      cargar();
+      // Solo si no hay otro cambio más nuevo de esta persona en camino (ese pondrá lo suyo)
+      if (turnos.current[m.id] === n) cargar();
     }
   };
 
