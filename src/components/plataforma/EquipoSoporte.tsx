@@ -119,7 +119,8 @@ export const EquipoSoporte: React.FC<{ onAbrirNegocio?: (id: string) => void }> 
   const grupos = useMemo(() => {
     const g = new Map<string, PermisoInfo[]>();
     for (const p of catalogo?.permisos ?? []) g.set(p.grupo, [...(g.get(p.grupo) ?? []), p]);
-    return [...g];
+    // Lalan primero: es lo que más se enciende y lo que más se busca
+    return [...g].sort(([a], [b]) => (a === 'Lalan' ? -1 : b === 'Lalan' ? 1 : 0));
   }, [catalogo]);
   const perfilInfo = (id: Perfil) => catalogo?.perfiles.find((p) => p.id === id);
 
@@ -175,7 +176,11 @@ export const EquipoSoporte: React.FC<{ onAbrirNegocio?: (id: string) => void }> 
   };
   const deFabrica = async (m: Miembro, p: Perfil) => {
     const info = perfilInfo(p);
-    if (!(await confirmar(comoPregunta(`¿Poner a ${m.name} los permisos de fábrica de ${info?.nombre ?? p}? Lo que le cambiaste a mano se pierde.`, 'Sí, poner los de fábrica')))) return;
+    const cambia = p !== m.perfil;
+    const pregunta = cambia
+      ? `¿Pasar a ${m.name} a ${info?.nombre ?? p}? ${info?.explicacion ?? ''} Le pongo los permisos de fábrica de ${info?.nombre ?? p}${info?.alcance === 'suyos' ? ' y verá solo sus salones' : ''}; lo que le cambiaste a mano se pierde. Después le cambias lo que quieras.`
+      : `¿Poner a ${m.name} los permisos de fábrica de ${info?.nombre ?? p}? Lo que le cambiaste a mano se pierde.`;
+    if (!(await confirmar(comoPregunta(pregunta, cambia ? `Sí, pasar a ${info?.nombre ?? p}` : 'Sí, poner los de fábrica')))) return;
     await cambiar(m, { perfil: p, deFabrica: true, alcance: info?.alcance }, `${m.name} tiene ahora lo de fábrica de ${info?.nombre ?? p}.`);
   };
   const hacerSuperAdmin = async (m: Miembro) => {
@@ -224,9 +229,9 @@ export const EquipoSoporte: React.FC<{ onAbrirNegocio?: (id: string) => void }> 
               return (
                 <li key={m.id} className={`${TARJETA} space-y-3 ${m.active ? '' : 'opacity-70'}`}>
                   <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" onClick={() => setAbierto(abiertaEsta ? null : m.id)} aria-expanded={abiertaEsta} className="flex-1 min-w-0 text-left flex items-center gap-2 cursor-pointer">
+                    <button type="button" onClick={() => setAbierto(abiertaEsta ? null : m.id)} aria-expanded={abiertaEsta} className="basis-full sm:basis-auto sm:flex-1 min-w-0 text-left flex items-center gap-2 cursor-pointer">
                       <ChevronDown className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${abiertaEsta ? 'rotate-180' : ''}`} />
-                      <span className="min-w-0"><b className="text-sm">{m.name}</b><span className="block text-xs text-slate-500 truncate">{m.email} · {encendidos} {encendidos === 1 ? 'permiso' : 'permisos'} · {m.alcance === 'todos' ? 'todos los salones' : `${m.salones.length} ${m.salones.length === 1 ? 'salón' : 'salones'}`}</span></span>
+                      <span className="min-w-0"><b className="block text-sm truncate">{m.name}</b><span className="block text-xs text-slate-500 truncate">{m.email} · {encendidos} {encendidos === 1 ? 'permiso' : 'permisos'} · {m.alcance === 'todos' ? 'todos los salones' : `${m.salones.length} ${m.salones.length === 1 ? 'salón' : 'salones'}`}</span></span>
                     </button>
                     <span className={`${PILDORA} bg-[var(--primary)]/10 text-[var(--primary)]`}>{perfilInfo(m.perfil)?.nombre ?? m.perfil}</span>
                     <span className={`${PILDORA} ${m.active ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-neutral-800'}`}>{m.active ? 'Activo' : 'En pausa'}</span>
@@ -236,6 +241,19 @@ export const EquipoSoporte: React.FC<{ onAbrirNegocio?: (id: string) => void }> 
 
                   {abiertaEsta && (
                     <div className="space-y-4 pl-1">
+                      <div className="space-y-1.5">
+                        <div className="text-[0.75rem] font-bold uppercase tracking-wider text-slate-500">Perfil</div>
+                        <div className="flex gap-2" role="group" aria-label="Perfil">
+                          {(catalogo?.perfiles ?? []).map((p) => (
+                            <button key={p.id} type="button" aria-pressed={m.perfil === p.id} onClick={() => { if (m.perfil !== p.id) void deFabrica(m, p.id); }}
+                              className={`px-3 py-1 rounded-full text-[0.75rem] font-semibold border cursor-pointer ${m.perfil === p.id ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-transparent' : 'border-slate-200 dark:border-neutral-700 text-slate-500'}`}>
+                              {p.nombre}
+                            </button>
+                          ))}
+                        </div>
+                        {perfilInfo(m.perfil) && <p className="text-[0.75rem] text-slate-500">{perfilInfo(m.perfil)!.explicacion}</p>}
+                      </div>
+
                       {grupos.map(([grupo, permisos]) => (
                         <div key={grupo} className="space-y-1.5">
                           <div className="text-[0.75rem] font-bold uppercase tracking-wider text-slate-500">{grupo}</div>
@@ -262,9 +280,7 @@ export const EquipoSoporte: React.FC<{ onAbrirNegocio?: (id: string) => void }> 
                       </div>
 
                       <div className="flex flex-wrap gap-2">
-                        {(catalogo?.perfiles ?? []).map((p) => (
-                          <button key={p.id} type="button" onClick={() => void deFabrica(m, p.id)} className={BOTON}><RotateCcw className="w-3.5 h-3.5" /> De fábrica: {p.nombre}</button>
-                        ))}
+                        <button type="button" onClick={() => void deFabrica(m, m.perfil)} className={BOTON}><RotateCcw className="w-3.5 h-3.5" /> Volver a lo de fábrica de {perfilInfo(m.perfil)?.nombre ?? m.perfil}</button>
                         <button type="button" onClick={() => setVerHecho(verHecho === m.id ? null : m.id)} className={BOTON}><History className="w-3.5 h-3.5" /> Lo que hizo</button>
                       </div>
                       {verHecho === m.id && <LoQueHizo id={m.id} onAbrirNegocio={onAbrirNegocio} />}
