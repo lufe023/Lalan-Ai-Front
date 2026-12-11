@@ -16,6 +16,7 @@ import { iniciarHistoria } from './historiaPerezosa';
 import { iniciarPortadaViva } from './portadaViva';
 import { iniciarPunteros } from './punteros';
 import { iniciarFabrica } from './fabrica';
+import { guardarRefDeDireccion } from '../services/recomendacion';
 
 // Quien ya tiene sesión en este aparato ve "Ir a mi salón" en vez de "Entrar"
 if (haySesion()) {
@@ -23,6 +24,8 @@ if (haySesion()) {
   if (entrar) entrar.textContent = 'Ir a mi salón';
 }
 
+// Llegó por el enlace de un embajador (?ref=): se guarda para cuando cree su cuenta
+guardarRefDeDireccion();
 void iniciarMedicion();
 void iniciarPiloto();
 void iniciarCalor();

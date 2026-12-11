@@ -8,6 +8,7 @@
  */
 import { API, mensajeDeError } from './api';
 import { registrar, visitaActual } from './medicion';
+import { refGuardado } from '../services/recomendacion';
 
 interface Opcion { id: string; descripcion: string }
 interface Catalogos { tamanosEquipo: Opcion[]; servicios: Opcion[]; planes: Opcion[]; comoNosConocio: Opcion[] }
@@ -53,6 +54,8 @@ function iniciarRegistro(form: HTMLFormElement) {
       if (plan && plan !== 'no_se') q.set('plan', plan);
       const visita = visitaActual();
       if (visita) q.set('visita', visita);
+      const ref = refGuardado();
+      if (ref) q.set('ref', ref);
       a.href = `/app/?${q.toString()}`;
     });
   };

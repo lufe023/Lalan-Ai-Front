@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { AlertCircle, Eye, EyeOff, Gift, Loader2, MailCheck, MessageCircle, Sparkles } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Gift, Heart, Loader2, MailCheck, MessageCircle, Sparkles } from 'lucide-react';
 import { api } from '../../services/api';
 import { useLineaSoporte } from '../../services/lineaSoporte';
 import { useAuth, type ApiUser } from '../../context/AuthContext';
 import { BotonAtras } from '../ui/BotonAtras';
 import { botonOferta, detalleOferta, type OfertaTexto } from '../../landing/textoOferta';
+import { olvidarRef, refGuardado } from '../../services/recomendacion';
 
 const LARGO_MINIMO = 8;
 
@@ -26,7 +27,7 @@ export function registroPedido(): { plan: string | null; visita: string | null }
 /** Quita ?registro=… de la dirección: al recargar ya no vuelve al registro */
 function limpiarDireccion() {
   const q = new URLSearchParams(window.location.search);
-  ['registro', 'plan', 'visita'].forEach((k) => q.delete(k));
+  ['registro', 'plan', 'visita', 'ref'].forEach((k) => q.delete(k));
   const resto = q.toString();
   window.history.replaceState(null, '', `${window.location.pathname}${resto ? `?${resto}` : ''}${window.location.hash}`);
 }
@@ -54,6 +55,10 @@ export const CrearCuenta: React.FC<{ plan?: string | null; visita?: string | nul
   const [ocupado, setOcupado] = useState(false);
   const [reenviado, setReenviado] = useState(false);
   const [elegido, setElegido] = useState<PlanPublico | null>(null);
+  // Llegó por el enlace de un embajador: se dice quién la recomendó; si no, puede escribirlo
+  const [ref] = useState(() => refGuardado());
+  const [recomendadaPor, setRecomendadaPor] = useState<string | null>(null);
+  const [recomendo, setRecomendo] = useState('');
 
   // El plan que tocó en la página, con su prueba gratis, para decirlo aquí
   useEffect(() => {
@@ -62,6 +67,13 @@ export const CrearCuenta: React.FC<{ plan?: string | null; visita?: string | nul
       .then((planes) => setElegido(planes.find((p) => p.clave === plan) ?? null))
       .catch(() => undefined);
   }, [plan]);
+
+  useEffect(() => {
+    if (!ref) return;
+    api.get<{ nombre: string | null }>(`/public/registro/ref/${encodeURIComponent(ref)}`)
+      .then((r) => setRecomendadaPor(r.nombre))
+      .catch(() => undefined);
+  }, [ref]);
 
   const correoUsado = /ya tiene cuenta/i.test(error);
 
@@ -78,6 +90,7 @@ export const CrearCuenta: React.FC<{ plan?: string | null; visita?: string | nul
       const r = await api.post<CodigoEnviado>('/public/registro', {
         nombre: nombre.trim(), salon: salon.trim(), telefono: telefono.trim(), correo: correo.trim(), clave,
         plan: plan || undefined, visitaId: visita || undefined, aceptaTerminos: true, web: web || undefined,
+        ref: ref || undefined, recomendo: !recomendadaPor && recomendo.trim() ? recomendo.trim() : undefined,
       });
       setEnvio(r); setCodigo(''); setReenviado(false); setPaso('codigo');
     } catch (err) { setError((err as Error).message); } finally { setOcupado(false); }
@@ -91,6 +104,7 @@ export const CrearCuenta: React.FC<{ plan?: string | null; visita?: string | nul
     try {
       const r = await api.post<{ user: ApiUser }>('/public/registro/confirmar', { registroId: envio.registroId, codigo });
       limpiarDireccion();
+      olvidarRef();
       entrarConSesion(r.user);
     } catch (err) { setError((err as Error).message); setOcupado(false); }
   };
@@ -174,6 +188,16 @@ export const CrearCuenta: React.FC<{ plan?: string | null; visita?: string | nul
               </button>
             </div>
           </div>
+          {recomendadaPor ? (
+            <p className="flex items-center gap-2 text-[0.8125rem] text-slate-600 dark:text-neutral-300">
+              <Heart className="w-4 h-4 text-[var(--primary)] shrink-0" /> Te recomendó <b>{recomendadaPor}</b>
+            </p>
+          ) : (
+            <div>
+              <label htmlFor="r-recomendo" className={etiqueta}>¿Quién te recomendó Lalan? <span className="font-normal text-slate-400">(si alguien)</span></label>
+              <input id="r-recomendo" value={recomendo} onChange={(e) => setRecomendo(e.target.value)} placeholder="Su nombre, o dónde nos viste" maxLength={100} className={campo} />
+            </div>
+          )}
           {/* Trampa para robots: una persona no la ve */}
           <div aria-hidden="true" className="absolute -left-[9999px] w-px h-px overflow-hidden">
             <label htmlFor="r-web">No llenar</label>

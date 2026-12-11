@@ -13,6 +13,7 @@ import { OtrosNegocios } from '../components/plataforma/OtrosNegocios';
 import { ReportesExcel } from '../components/plataforma/ReportesExcel';
 import { UsoLalanPlataforma } from '../components/plataforma/UsoLalanPlataforma';
 import { EquipoSoporte } from '../components/plataforma/EquipoSoporte';
+import { ComercialPlataforma } from '../components/plataforma/comercial/ComercialPlataforma';
 import { SoportePagosPlataforma } from '../components/plataforma/SoportePagosPlataforma';
 import { PortadasPlataforma } from '../components/plataforma/PortadasPlataforma';
 import { VitrinaPlataforma } from '../components/plataforma/VitrinaPlataforma';
@@ -30,7 +31,7 @@ import { ProveedoresPlataforma } from '../components/plataforma/ProveedoresPlata
 import type { Dispositivo, ResumenLanding } from '../types/plataforma';
 import { useAuth } from '../context/AuthContext';
 
-type Pestana = 'negocios' | 'planes' | 'visitas' | 'calor' | 'piloto' | 'soporte' | 'pagos' | 'roles' | 'salud' | 'portadas' | 'guias' | 'vitrina' | 'lalan' | 'productos' | 'mercado' | 'proveedores';
+type Pestana = 'negocios' | 'planes' | 'visitas' | 'calor' | 'piloto' | 'soporte' | 'pagos' | 'roles' | 'salud' | 'portadas' | 'guias' | 'vitrina' | 'lalan' | 'productos' | 'mercado' | 'proveedores' | 'comercial';
 const PESTANAS: { id: Pestana; label: string }[] = [
   { id: 'salud', label: 'Salud' },
   { id: 'negocios', label: 'Clientes' },
@@ -39,6 +40,7 @@ const PESTANAS: { id: Pestana; label: string }[] = [
   { id: 'calor', label: 'Mapa de calor' },
   { id: 'piloto', label: 'Piloto' },
   { id: 'soporte', label: 'Equipo' },
+  { id: 'comercial', label: 'Comercial' },
   { id: 'pagos', label: 'Soporte y pagos' },
   { id: 'roles', label: 'Roles' },
   { id: 'portadas', label: 'Portadas' },
@@ -204,7 +206,7 @@ export const PlataformaScreen: React.FC = () => {
   const esSoporte = currentUser?.role === 'support';
   const permisosEquipo = currentUser?.equipo?.permisos;
   const pestanas = useMemo(() => (esSoporte
-    ? PESTANAS.filter((p) => (p.id === 'negocios' && permisosEquipo?.['negocios.ver']) || (p.id === 'lalan' && permisosEquipo?.['lalan.ensenar']))
+    ? PESTANAS.filter((p) => (p.id === 'negocios' && permisosEquipo?.['negocios.ver']) || (p.id === 'lalan' && permisosEquipo?.['lalan.ensenar']) || (p.id === 'comercial' && permisosEquipo?.['comercial.ver']))
     : PESTANAS), [esSoporte, permisosEquipo]);
   const [pestana, setPestana] = useState<Pestana>('negocios');
   const puedeLalanRef = useRef(true);
@@ -419,6 +421,7 @@ export const PlataformaScreen: React.FC = () => {
         {pestana === 'negocios' && pestanas.some((p) => p.id === 'negocios') && <NegociosPlataforma prellenado={prellenado} onPrellenadoUsado={() => setPrellenado(null)} abrirId={abrirNegocio} />}
         {pestana === 'planes' && <PlanesPlataforma />}
         {pestana === 'soporte' && <EquipoSoporte onAbrirNegocio={(id) => { setAbrirNegocio(id); setPestana('negocios'); }} />}
+        {pestana === 'comercial' && <ComercialPlataforma onAbrirNegocio={(id) => { setAbrirNegocio(id); setPestana('negocios'); }} />}
         {pestana === 'pagos' && <SoportePagosPlataforma onAbrirNegocio={(id) => { setAbrirNegocio(id); setPestana('negocios'); }} />}
         {pestana === 'roles' && <RolesPlataforma />}
         {pestana === 'portadas' && <PortadasPlataforma />}
