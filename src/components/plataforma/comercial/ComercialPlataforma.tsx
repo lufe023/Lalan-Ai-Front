@@ -6,6 +6,7 @@ import { usePuedeEquipo } from '../../../hooks/usePuedeEquipo';
 import { IOSSegmentedControl } from '../../ui/IOSSegmentedControl';
 import { comoPregunta, useConfirmar } from '../../ui/ModalConfirmar';
 import { EditorContrato } from './EditorContrato';
+import { PagosYCostos } from './PagosYCostos';
 import {
   dia, Embajador, enlaceDe, EquipoComercial, FichaEmbajador, nombreTipo, ORIGEN, resumenContrato, TIPOS_EMBAJADOR, TipoEmbajador,
 } from './tipos';
@@ -16,7 +17,7 @@ const BOTON = 'text-[0.75rem] font-bold flex items-center gap-1 px-2.5 py-1 roun
 const PILDORA = 'px-2 py-0.5 rounded-full text-[0.6875rem] font-bold';
 const ETIQUETA = 'text-[0.75rem] font-semibold text-slate-600 dark:text-neutral-300';
 
-type Vista = 'embajadores' | 'equipos';
+type Vista = 'embajadores' | 'equipos' | 'pagos';
 interface Persona { id: string; name: string; email: string; perfil: string; active: boolean }
 
 /** El contrato en una línea, o lo que falta */
@@ -283,7 +284,7 @@ export const ComercialPlataforma: React.FC<{ onAbrirNegocio?: (id: string) => vo
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <IOSSegmentedControl id="comercial-vista" options={[{ id: 'embajadores', label: 'Embajadores' }, { id: 'equipos', label: 'Equipos' }]} value={vista} onChange={(v) => setVista(v as Vista)} size="sm" />
+        <IOSSegmentedControl id="comercial-vista" options={[{ id: 'embajadores', label: 'Embajadores' }, { id: 'equipos', label: 'Equipos' }, { id: 'pagos', label: 'Pagos y costos' }]} value={vista} onChange={(v) => setVista(v as Vista)} size="sm" />
         {vista === 'embajadores' && puede('comercial.embajadores') && !nuevo && (
           <button type="button" onClick={() => setNuevo(true)} className="px-3 py-2 rounded-xl bg-[var(--primary)] text-white text-[0.8125rem] font-bold flex items-center gap-1.5 cursor-pointer"><Plus className="w-4 h-4" /> Nuevo embajador</button>
         )}
@@ -377,6 +378,8 @@ export const ComercialPlataforma: React.FC<{ onAbrirNegocio?: (id: string) => vo
           </ul>
         </>
       )}
+
+      {vista === 'pagos' && <PagosYCostos onAbrirNegocio={onAbrirNegocio} />}
 
       {/* Uno por contrato: al pasar de un embajador a un equipo no queda nada del anterior */}
       {contrato && <EditorContrato key={JSON.stringify(contrato.de)} abierto de={contrato.de} titulo={contrato.titulo} onCerrar={() => setContrato(null)} onCambio={recargar} />}
