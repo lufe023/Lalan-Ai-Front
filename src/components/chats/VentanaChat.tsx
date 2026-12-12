@@ -20,6 +20,7 @@ import type { HerramientaDelChat } from './chipsDelChat';
 import { abrirFichaDeClienta } from '../../services/abrirFicha';
 import { useAuth } from '../../context/AuthContext';
 import { CompromisosDelChat } from './CompromisosDelChat';
+import { ChatQueEmpezasteTu } from './ChatQueEmpezasteTu';
 
 /** "1:22 a. m." si es de hoy; "26 sep, 1:22 a. m." si no. Nunca el ISO crudo. */
 export function horaDeMensaje(iso?: string) {
@@ -451,6 +452,23 @@ export const VentanaChat: React.FC<VentanaChatProps> = ({ conversacionId, flotan
           </div>
         )}
 
+        {/* Lo empezó la dueña desde su WhatsApp: Lalan no se mete, y aquí se enciende o se le encarga */}
+        <ChatQueEmpezasteTu
+          conversacion={activeConversation}
+          agente={agente}
+          ventanaCerrada={ventanaCerrada}
+          onEncender={async () => {
+            try {
+              await toggleChatAiStatus(activeConversation.id, true);
+              descartarAviso(activeConversation.id);
+              showToast(`${agente} atiende este chat`, `Desde ahora le contesta a ${activeConversation.clientName}.`, 'success');
+            } catch (err) {
+              showToast('No se pudo encender', (err as Error)?.message || 'Inténtalo de nuevo.', 'warning');
+            }
+          }}
+          onEncargar={() => setParaLaAsistente(true)}
+        />
+
         {/* Lo que Lalan vio pendiente en el chat: agendarlo o recordarlo ahí mismo */}
         <CompromisosDelChat key={`compromisos-${activeConversation.id}`} conversacion={activeConversation} agente={agente} />
 
@@ -639,6 +657,23 @@ export const VentanaChat: React.FC<VentanaChatProps> = ({ conversacionId, flotan
             </button>
           </div>
         )}
+
+        {/* Lo empezó la dueña desde su WhatsApp: Lalan no se mete, y aquí se enciende o se le encarga */}
+        <ChatQueEmpezasteTu
+          conversacion={activeConversation}
+          agente={agente}
+          ventanaCerrada={ventanaCerrada}
+          onEncender={async () => {
+            try {
+              await toggleChatAiStatus(activeConversation.id, true);
+              descartarAviso(activeConversation.id);
+              showToast(`${agente} atiende este chat`, `Desde ahora le contesta a ${activeConversation.clientName}.`, 'success');
+            } catch (err) {
+              showToast('No se pudo encender', (err as Error)?.message || 'Inténtalo de nuevo.', 'warning');
+            }
+          }}
+          onEncargar={() => setParaLaAsistente(true)}
+        />
 
         {/* Lo que Lalan vio pendiente en el chat: agendarlo o recordarlo ahí mismo */}
         <CompromisosDelChat key={`compromisos-${activeConversation.id}`} conversacion={activeConversation} agente={agente} />
