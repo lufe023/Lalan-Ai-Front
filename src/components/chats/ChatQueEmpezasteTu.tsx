@@ -32,6 +32,9 @@ export const ChatQueEmpezasteTu: React.FC<{
           <p className="text-[0.75rem] text-slate-600 dark:text-neutral-300 leading-snug">
             {agente} no le contesta a {conversacion.clientName} hasta que tú la enciendas aquí o le digas qué responder.
           </p>
+          <p className="mt-1 text-[0.6875rem] text-slate-500 dark:text-neutral-400 leading-snug">
+            Desde tu WhatsApp también puedes escribir en el chat «/lalan encárgate» o «/lalan» y lo que quieras que haga. Tu clienta ve ese mensaje.
+          </p>
         </div>
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
