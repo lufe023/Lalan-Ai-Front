@@ -5,6 +5,7 @@ import { Plus, Loader2, X, KeyRound, MapPin, Save, Power, LifeBuoy, Gift, Wallet
 import { entrarComoSoporte } from '../../services/soporte';
 import { IOSToggle } from '../ui/IOSToggle';
 import { api } from '../../services/api';
+import { useApp } from '../../context/AppContext';
 import { ClaveParaCompartir } from './ClaveParaCompartir';
 import { UsoDelPlan } from './UsoDelPlan';
 import {
@@ -18,6 +19,7 @@ import { MediosDelEjemplo, SalonEjemplo } from './SalonEjemplo';
 import { Paginas } from '../avisos/Paginas';
 import { BotonAtras } from '../ui/BotonAtras';
 import { usePuedeEquipo } from '../../hooks/usePuedeEquipo';
+import { ElegirQuienLoTrajo, LoTrajo, type Eleccion } from './comercial/QuienLoTrajo';
 
 /** 809-555-1234 → 18095551234, para wa.me */
 const digitosWa = (t: string) => {
@@ -72,6 +74,10 @@ const FormNuevo: React.FC<{ planes: PlanLalan[]; prellenado: PrellenadoNegocio |
   });
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  // «¿Quién lo trajo?»: directo si no se elige nadie (el servidor lo deja en el equipo de quien lo crea, o en Lalan)
+  const { puede } = usePuedeEquipo();
+  const { showToast } = useApp();
+  const [trajo, setTrajo] = useState<Eleccion>({ embajadorId: null });
   // La promoción viene marcada: los meses gratis en el plan más alto y luego baja sola al Plan Gratis
   const [promoInicial, setPromoInicial] = useState<PromocionInicial | null>(null);
   const [promo, setPromo] = useState({ activa: true, meses: 2, planDespuesId: '' });
@@ -102,11 +108,14 @@ const FormNuevo: React.FC<{ planes: PlanLalan[]; prellenado: PrellenadoNegocio |
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault(); setError(''); setOcupado(true);
     try {
-      const r = await api.post<{ negocioId: string; email: string; claveTemporal: string; telefono: string | null; entraCon?: string[] }>('/plataforma/negocios', {
+      const r = await api.post<{ negocioId: string; email: string; claveTemporal: string; telefono: string | null; entraCon?: string[]; aviso?: string }>('/plataforma/negocios', {
         salon: f.salon, sede: f.sede || undefined, direccion: f.direccion || undefined, planId: f.planId,
         duena: { nombre: f.nombre, email: f.email, telefono: f.telefono || undefined }, aplicacionId: prellenado?.aplicacionId,
         ...(promo.activa && promo.meses > 0 ? { mesesPromo: promo.meses, planDespuesId: promo.planDespuesId || undefined } : {}),
+        ...(trajo.embajadorId ? { embajadorId: trajo.embajadorId } : trajo.equipoId ? { equipoId: trajo.equipoId } : {}),
       });
+      // El salón quedó creado pero algo de después falló (quién lo trajo, entre los suyos): se dice
+      if (r.aviso) showToast('Salón creado, con un aviso', r.aviso, 'warning');
       onCreado({ nombre: f.nombre, email: r.email, entraCon: r.entraCon, clave: r.claveTemporal, telefono: r.telefono, salon: f.salon }, r.negocioId);
     } catch (err) { setError((err as Error).message); } finally { setOcupado(false); }
   };
@@ -164,6 +173,12 @@ const FormNuevo: React.FC<{ planes: PlanLalan[]; prellenado: PrellenadoNegocio |
               <p className="sm:col-span-2 text-[0.6875rem] text-slate-500">Los meses son en el plan que elegiste arriba. A la dueña se le avisa por correo 7 días antes y el día que baja. No se borra nada de su salón.</p>
             </div>
           )}
+        </div>
+      )}
+      {puede('negocios.embajador') && (
+        <div className="space-y-1.5">
+          <div className="text-[0.75rem] font-bold uppercase tracking-wider text-slate-500">¿Quién lo trajo?</div>
+          <ElegirQuienLoTrajo valor={trajo} onCambio={setTrajo} />
         </div>
       )}
       <div className="text-[0.75rem] font-bold uppercase tracking-wider text-slate-500">La dueña (entra como administración)</div>
@@ -388,6 +403,7 @@ const Detalle: React.FC<{ id: string; planes: PlanLalan[]; catalogo: CatalogoMod
         const tel = adm.telefono ?? d.sedes.find((x) => x.alertPhone)?.alertPhone ?? null;
         return <ContactoDuena nombre={adm.name} telefono={tel} correo={adm.email} salon={d.nombre} sedes={d.sedes} />;
       })()}
+      <LoTrajo negocioId={d.id} />
       {paraEntrar && (
         <form onSubmit={entrar} className="p-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/30 space-y-2.5">
           <label className="block space-y-1">
