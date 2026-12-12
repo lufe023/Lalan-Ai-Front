@@ -14,6 +14,8 @@ interface ContactoDeLaLinea {
   ultimo: string | null;
   lista: 'siempre' | 'nunca' | null;
   hace: Hace;
+  /** La charla la empezaste tú desde el teléfono: Lalan no se mete hasta que la enciendas */
+  delEquipo?: boolean;
 }
 interface Respuesta { contactos: ContactoDeLaLinea[]; agenda: number }
 
@@ -96,13 +98,26 @@ export const AQuienContestaSoporte: React.FC<{
     }, c.telefono);
   };
 
+  /** Una charla que empezaste tú: que Lalan le conteste a esa persona desde ya */
+  const encender = async (c: ContactoDeLaLinea) => {
+    setTocando(c.telefono); setError(null);
+    try {
+      await api.post(`/plataforma/soporte-pagos/charlas/${c.telefono}/encender`, {});
+      await cargar(busca.trim());
+    } catch (e) {
+      setError((e as Error)?.message || 'No se pudo encender a Lalan');
+    } finally {
+      setTocando(null);
+    }
+  };
+
   const contactos = datos?.contactos ?? [];
 
   return (
     <div className="space-y-3 pt-1">
       <div>
         <p className="text-[0.8125rem] font-bold">A quién le contesta Lalan</p>
-        <p className="text-[0.6875rem] text-slate-500">Tus contactos guardados que no son de Lalan (tu familia, tus amigos) nunca los contesta, salvo que los pongas en «Siempre».</p>
+        <p className="text-[0.6875rem] text-slate-500">Tus contactos guardados que no son de Lalan (tu familia, tus amigos) nunca los contesta, salvo que los pongas en «Siempre». Si le escribes tú primero a alguien desde el teléfono, Lalan no se mete en esa charla hasta que la enciendas aquí.</p>
       </div>
       <div className="grid sm:grid-cols-3 gap-2" role="radiogroup" aria-label="A quién le contesta Lalan">
         {MODOS.map((m) => (
@@ -139,7 +154,9 @@ export const AQuienContestaSoporte: React.FC<{
         )}
         <ul className="divide-y divide-slate-200 dark:divide-neutral-700">
           {contactos.map((c) => {
-            const h = HACE[c.hace];
+            const h = c.delEquipo && c.hace === 'calla'
+              ? { texto: 'La empezaste tú: Lalan no se mete', clase: HACE.calla.clase }
+              : HACE[c.hace];
             const ocupado = tocando === c.telefono;
             return (
               <li key={c.telefono} className="py-2 flex flex-col sm:flex-row sm:items-center gap-2">
@@ -164,7 +181,11 @@ export const AQuienContestaSoporte: React.FC<{
                     </button>
                   ) : (
                     <>
-                      {c.hace !== 'contesta' && (
+                      {c.delEquipo && c.hace === 'calla' ? (
+                        <button type="button" onClick={() => void encender(c)} className="text-[0.6875rem] font-bold flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-600 text-white cursor-pointer">
+                          <Check className="w-3.5 h-3.5" /> Que Lalan le conteste
+                        </button>
+                      ) : c.hace !== 'contesta' && (
                         <button type="button" onClick={() => void elegir(c, 'siempre')} className="text-[0.6875rem] font-bold flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-600 text-white cursor-pointer">
                           <Check className="w-3.5 h-3.5" /> Que le conteste
                         </button>

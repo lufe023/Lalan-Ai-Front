@@ -549,6 +549,8 @@ export interface Conversation {
   locationId?: string;
   /** Entró por un número de todas las sedes y aún no dijo en cuál quiere atenderse */
   sedePorElegir?: boolean;
+  /** La dueña empezó este chat desde su WhatsApp Business: Lalan no se mete hasta que la enciendan */
+  laEmpezoElNegocio?: string | null;
   clientId?: string;
   clientName: string;
   clientHandle?: string;

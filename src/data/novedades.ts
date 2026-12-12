@@ -34,6 +34,21 @@ export const DIAS_NOVEDAD = 30;
 
 export const NOVEDADES: Novedad[] = [
   {
+    id: 'chat-que-empezaste-tu',
+    fecha: '2026-12-12',
+    titulo: 'Lalan no se mete en tus charlas',
+    texto: 'Si le escribes tú primero a alguien desde tu WhatsApp Business, ese chat es tuyo: Lalan no le contesta.',
+    puntos: [
+      'Aunque esa persona no esté en tus contactos',
+      'En el chat te sale «Que Lalan lo atienda» si quieres que ella siga',
+      'O «Encargarle algo»: le dices qué responder y ella se encarga',
+      'Sin abrir Lalan: escribe en ese chat «/lalan encárgate», «/lalan» y lo que quieras que haga, o «/lalan apágate»',
+    ],
+    imagen: { pc: '/novedades/chat-empezaste-tu-pc.webp', movil: '/novedades/chat-empezaste-tu-movil.webp', alt: 'Un chat que empezó la dueña con el aviso «Este chat lo empezaste tú desde tu WhatsApp» y el botón «Que Lalan lo atienda»' },
+    pantalla: 'chats',
+    boton: 'Llévame a los chats',
+  },
+  {
     id: 'lalan-segun-horario',
     fecha: '2026-12-07',
     titulo: 'Lalan según tu horario',

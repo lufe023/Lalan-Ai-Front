@@ -895,6 +895,7 @@ function mapApiConversation(c: any): Conversation {
   return {
     id: c.id, clientId: c.clientId, clientName: c.clientName,
     locationId: c.locationId ?? undefined, sedePorElegir: !!c.sedePorElegir,
+    laEmpezoElNegocio: c.laEmpezoElNegocio ?? null,
     clientHandle: c.clientHandle, clientPhone: c.clientPhone,
     clientAvatar: urlDeFoto(c.clientAvatar) ?? `https://ui-avatars.com/api/?name=${encodeURIComponent(c.clientName)}&background=e2e8f0&color=475569`,
     // Un backend que aún no la manda: la del chat era la del canal
@@ -1881,7 +1882,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const toggleChatAiStatus = useCallback(async (conversationId: string, enableAi: boolean) => {
     await api.patch(`/conversations/${conversationId}/ai`, { enableAi });
     setConversations(c => c.map(x => x.id === conversationId
-      ? { ...x, status: enableAi ? 'ai_active' as const : 'manual_control' as const } : x));
+      ? { ...x, status: enableAi ? 'ai_active' as const : 'manual_control' as const, ...(enableAi ? { laEmpezoElNegocio: null } : {}) } : x));
   }, []);
   const sendMessageToConversation = useCallback(async (conversationId: string, text: string, sender: 'client' | 'agent' | 'bot' = 'agent') => {
     const res = await api.post<any>(`/conversations/${conversationId}/messages`, { text, sender });
