@@ -42,7 +42,7 @@ export const NOVEDADES: Novedad[] = [
       'Aunque esa persona no esté en tus contactos',
       'En el chat te sale «Que Lalan lo atienda» si quieres que ella siga',
       'O «Encargarle algo»: le dices qué responder y ella se encarga',
-      'Sin abrir Lalan: escribe en ese chat «/lalan encárgate» o «/lalan» y lo que quieras que haga',
+      'Sin abrir Lalan: escribe en ese chat «/lalan encárgate», «/lalan» y lo que quieras que haga, o «/lalan apágate»',
     ],
     imagen: { pc: '/novedades/chat-empezaste-tu-pc.webp', movil: '/novedades/chat-empezaste-tu-movil.webp', alt: 'Un chat que empezó la dueña con el aviso «Este chat lo empezaste tú desde tu WhatsApp» y el botón «Que Lalan lo atienda»' },
     pantalla: 'chats',
