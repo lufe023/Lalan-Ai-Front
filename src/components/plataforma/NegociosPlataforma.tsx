@@ -20,6 +20,7 @@ import { Paginas } from '../avisos/Paginas';
 import { BotonAtras } from '../ui/BotonAtras';
 import { usePuedeEquipo } from '../../hooks/usePuedeEquipo';
 import { ElegirQuienLoTrajo, LoTrajo, type Eleccion } from './comercial/QuienLoTrajo';
+import { PagosSalon } from './comercial/PagosSalon';
 
 /** 809-555-1234 → 18095551234, para wa.me */
 const digitosWa = (t: string) => {
@@ -270,11 +271,7 @@ const PagoCliente: React.FC<{ d: NegocioDetalle; soloSoporte?: boolean; onGuarda
   const [dia, setDia] = useState(d.pagadoHasta ? diaDe(d.pagadoHasta) : '');
   useEffect(() => setDia(d.pagadoHasta ? diaDe(d.pagadoHasta) : ''), [d.pagadoHasta]);
   const vencido = !!d.pagadoHasta && new Date(d.pagadoHasta).getTime() < Date.now();
-  const unMesMas = () => {
-    const base = d.pagadoHasta && !vencido ? new Date(d.pagadoHasta) : new Date();
-    base.setMonth(base.getMonth() + 1);
-    void onGuardar({ pagadoHasta: finDelDia(base.toISOString().slice(0, 10)) });
-  };
+  /* «Pagó un mes» pasó a «Registrar pago» (abajo): mueve la fecha y deja el pago anotado. Aquí queda corregir la fecha a mano */
   if (soloSoporte && !d.pagadoHasta) return null;
   return (<>
     <div className="flex flex-wrap items-center gap-2 text-[0.75rem] text-slate-500">
@@ -288,7 +285,6 @@ const PagoCliente: React.FC<{ d: NegocioDetalle; soloSoporte?: boolean; onGuarda
           {dia && dia !== (d.pagadoHasta ? diaDe(d.pagadoHasta) : '') && (
             <button type="button" onClick={() => void onGuardar({ pagadoHasta: finDelDia(dia) })} className="px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-white font-bold cursor-pointer">Guardar fecha</button>
           )}
-          <button type="button" onClick={unMesMas} className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-neutral-700 font-bold cursor-pointer">Pagó un mes</button>
           {d.pagadoHasta && (
             <button type="button" onClick={async () => { if ((await confirmar(comoPregunta(`¿Quitar la fecha de pago de ${d.nombre}? Ya no bajará al Plan Gratis por atraso.`)))) void onGuardar({ pagadoHasta: null }); }}
               className="px-2.5 py-1.5 rounded-lg text-slate-500 font-semibold cursor-pointer">Quitar fecha</button>
@@ -437,6 +433,7 @@ const Detalle: React.FC<{ id: string; planes: PlanLalan[]; catalogo: CatalogoMod
           </select>)}
           <PromocionCliente d={d} planes={planes} soloSoporte={sinPlan} onGuardar={guardar} />
           <PagoCliente d={d} soloSoporte={sinPagos} onGuardar={guardar} />
+          {!sinPagos && <PagosSalon negocioId={d.id} nombre={d.nombre} esSuperAdmin={esSuperAdmin} onCambio={() => { void cargar(); onCambio(); }} />}
           <div className="text-[0.75rem] font-bold uppercase tracking-wider text-slate-500 pt-2">Uso</div>
           <UsoDelPlan uso={d.uso} limites={d.efectivo.limites} cupo={d.efectivo.cupo} />
           {!!d.porCobrar && (
