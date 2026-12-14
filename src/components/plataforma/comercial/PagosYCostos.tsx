@@ -8,7 +8,7 @@ import { dinero, enPesos, moverMes, nombreMes, type CostoSalon, type CostosDelMe
 const TARJETA = 'rounded-2xl border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-slate-900 dark:text-neutral-100 p-3';
 const CAMPO = 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-[0.8125rem] text-slate-900 dark:text-white';
 const ETIQUETA = 'text-[0.75rem] font-semibold text-slate-600 dark:text-neutral-300';
-const BOTON = 'text-[0.75rem] font-bold flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-neutral-800 cursor-pointer';
+const BOTON = 'text-[0.75rem] font-bold flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-700 dark:text-neutral-200 cursor-pointer';
 
 /** Los costos de un salón en una línea, sin los que están en cero */
 const Desglose: React.FC<{ s: CostoSalon; tasa: number }> = ({ s, tasa }) => {
@@ -123,9 +123,9 @@ export const PagosYCostos: React.FC<{ onAbrirNegocio?: (id: string) => void }> =
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => setMes(moverMes(mes, -1))} aria-label="Mes anterior" className="p-1.5 rounded-full bg-slate-100 dark:bg-neutral-800 cursor-pointer"><ChevronLeft className="w-4 h-4" /></button>
-        <b className="text-[0.9375rem] min-w-[9rem] text-center">{nombreMes(mes)}</b>
-        <button type="button" disabled={mes >= d.mesActual} onClick={() => setMes(moverMes(mes, 1))} aria-label="Mes siguiente" className="p-1.5 rounded-full bg-slate-100 dark:bg-neutral-800 cursor-pointer disabled:opacity-40"><ChevronRight className="w-4 h-4" /></button>
+        <button type="button" onClick={() => setMes(moverMes(mes, -1))} aria-label="Mes anterior" className="p-1.5 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-700 dark:text-neutral-200 cursor-pointer"><ChevronLeft className="w-4 h-4" /></button>
+        <b className="text-[0.9375rem] min-w-[9rem] text-center text-slate-900 dark:text-neutral-100">{nombreMes(mes)}</b>
+        <button type="button" disabled={mes >= d.mesActual} onClick={() => setMes(moverMes(mes, 1))} aria-label="Mes siguiente" className="p-1.5 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-700 dark:text-neutral-200 cursor-pointer disabled:opacity-40"><ChevronRight className="w-4 h-4" /></button>
         <span className="text-[0.6875rem] text-slate-500 dark:text-neutral-400 ml-auto">En pesos a RD$ {t} por dólar (Plataforma → Lalan)</span>
       </div>
       {error && <p className="text-[0.8125rem] font-semibold text-rose-600" role="alert">{error}</p>}
