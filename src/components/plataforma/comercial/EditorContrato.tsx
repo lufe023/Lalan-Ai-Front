@@ -10,7 +10,7 @@ import {
   Contrato, dia, dinero, esTerminosEquipo, MONEDAS, pct, resumenContrato, TerminosEmbajador, TerminosEquipo,
 } from './tipos';
 
-const CAMPO = 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-[0.8125rem]';
+const CAMPO = 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-[0.8125rem] text-slate-900 dark:text-white';
 /** Para números cortos (porcentajes, montos): sin w-full, que pisaría el ancho */
 const CAMPO_CORTO = 'px-3 py-2 rounded-xl bg-slate-50 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-[0.8125rem] text-right';
 const ETIQUETA = 'text-[0.75rem] font-semibold text-slate-600 dark:text-neutral-300';
@@ -129,18 +129,18 @@ const Version: React.FC<{ c: Contrato }> = ({ c }) => {
       <div className="flex flex-wrap items-center gap-2">
         <b className="text-[0.8125rem]">Versión {c.version}</b>
         <span className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-bold ${ESTADO[c.estado].clase}`}>{ESTADO[c.estado].texto}</span>
-        <span className="text-[0.75rem] text-slate-500">desde el {dia(c.vigenteDesde)}{c.vigenteHasta ? ` hasta el ${dia(c.vigenteHasta)}` : ''} · {c.moneda}</span>
+        <span className="text-[0.75rem] text-slate-500 dark:text-neutral-400">desde el {dia(c.vigenteDesde)}{c.vigenteHasta ? ` hasta el ${dia(c.vigenteHasta)}` : ''} · {c.moneda}</span>
       </div>
       <p className="text-[0.8125rem] text-slate-700 dark:text-neutral-200">{resumenContrato(c)}</p>
       {esTerminosEquipo(t) && (
-        <p className="text-[0.75rem] text-slate-500">
+        <p className="text-[0.75rem] text-slate-500 dark:text-neutral-400">
           Tope por embajador {pct(t.topeEmbajadorBp)} · {t.soporte.cobra ? `gana ${pct(t.soporte.bp)} de los salones que atiende` : 'no gana de los salones que solo atiende'} ·
           Plan Gratis: la diferencia la pone {t.diferencia.planGratis === 'lalan' ? 'Lalan' : 'el equipo'} · promociones: {t.diferencia.promociones === 'lalan' ? 'Lalan' : 'el equipo'}
         </p>
       )}
-      {!esTerminosEquipo(t) && t.comision.tipo === 'fijo' && <p className="text-[0.75rem] text-slate-500">{dinero(t.comision.montoCent, c.moneda)} por salón al mes</p>}
-      {c.notas && <p className="text-[0.75rem] text-slate-500 italic">«{c.notas}»</p>}
-      {c.firmadoEn && <p className="text-[0.6875rem] text-slate-400 flex items-center gap-1"><Lock className="w-3 h-3" /> Firmado el {dia(c.firmadoEn)}. No se cambia: para otros términos se hace una versión nueva.</p>}
+      {!esTerminosEquipo(t) && t.comision.tipo === 'fijo' && <p className="text-[0.75rem] text-slate-500 dark:text-neutral-400">{dinero(t.comision.montoCent, c.moneda)} por salón al mes</p>}
+      {c.notas && <p className="text-[0.75rem] text-slate-500 dark:text-neutral-400 italic">«{c.notas}»</p>}
+      {c.firmadoEn && <p className="text-[0.6875rem] text-slate-400 dark:text-neutral-500 flex items-center gap-1"><Lock className="w-3 h-3" /> Firmado el {dia(c.firmadoEn)}. No se cambia: para otros términos se hace una versión nueva.</p>}
     </div>
   );
 };
@@ -228,7 +228,7 @@ export const EditorContrato: React.FC<{
   return (
     <IOSModal isOpen={abierto} onClose={onCerrar} title={titulo} subtitle={esDeEquipo ? 'Contrato del equipo con Lalan' : 'Contrato del embajador'} height="94%" forma="ventana">
       <div className="p-4 space-y-4">
-        {!lista && !error && <div className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="w-4 h-4 animate-spin" /> Cargando…</div>}
+        {!lista && !error && <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-neutral-400"><Loader2 className="w-4 h-4 animate-spin" /> Cargando…</div>}
         {error && <p className="text-[0.8125rem] font-semibold text-rose-600" role="alert">{error}</p>}
 
         {lista && b && (
@@ -283,11 +283,11 @@ export const EditorContrato: React.FC<{
             <FilePlus2 className="w-4 h-4" /> {historial.some((c) => c.estado === 'firmado') ? 'Nueva versión desde una fecha' : 'Preparar el contrato'}
           </button>
         )}
-        {lista && !b && !puedePreparar && !historial.length && <p className="text-sm text-slate-500">Todavía no tiene contrato. Lo prepara el super admin.</p>}
+        {lista && !b && !puedePreparar && !historial.length && <p className="text-sm text-slate-500 dark:text-neutral-400">Todavía no tiene contrato. Lo prepara el super admin.</p>}
 
         {historial.length > 0 && (
           <section className="space-y-2" aria-label="Versiones">
-            <div className="text-[0.75rem] font-bold uppercase tracking-wider text-slate-500">Versiones</div>
+            <div className="text-[0.75rem] font-bold uppercase tracking-wider text-slate-500 dark:text-neutral-400">Versiones</div>
             <ul className="space-y-2">
               {historial.map((c) => <li key={c.id} className="rounded-2xl border border-slate-200 dark:border-neutral-800 p-3"><Version c={c} /></li>)}
             </ul>
