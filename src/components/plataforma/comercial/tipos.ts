@@ -53,6 +53,8 @@ export interface FichaEmbajador extends Omit<Embajador, 'tieneDatosPago' | 'salo
   equipo: { id: string; nombre: string; esLalan: boolean } | null;
   salones: (Tramo & { salon: { id: string; name: string; active: boolean } | null })[];
   contratos: Contrato[];
+  /** Su entrada a Lalan (su portal «Lo mío»). null = no entra */
+  entrada: { email: string; activa: boolean } | null;
 }
 
 export interface ComercialSalon { actual: Tramo | null; historial: Tramo[]; recomendoTexto: string | null }

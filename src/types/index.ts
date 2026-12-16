@@ -853,7 +853,7 @@ export type EstadoAdelanto = 'esperando' | 'comprobante' | 'pagado' | 'vencido';
 
 /** Lo que el super admin le encendió a alguien del equipo de Lalan (Plataforma → Equipo) */
 export interface ResumenEquipo {
-  perfil: 'soporte' | 'socio';
+  perfil: 'soporte' | 'socio' | 'embajador';
   permisos: Record<string, boolean>;
   alcance: 'todos' | 'suyos';
 }
