@@ -9,10 +9,26 @@ export const TIPOS_EMBAJADOR: { id: TipoEmbajador; nombre: string }[] = [
 ];
 export const nombreTipo = (t: string) => TIPOS_EMBAJADOR.find((x) => x.id === t)?.nombre ?? t;
 
+/** Meses que dura el contrato. null = sin fecha de fin */
+export type Duracion = number | null;
+
+/** Lo que paga el socio por entrar y por renovar (montos libres, en centavos) */
+export interface Inscripcion {
+  fundador: boolean;
+  montoCent: number;
+  incluye: string;
+  renovacionCent: number;
+  renovacionGratisConSalones: number | null;
+}
+export interface NivelInscripcion { clave: string; nombre: string; montoCent: number; incluye: string }
+
 export interface TerminosEmbajador {
+  duracionMeses?: Duracion;
   comision: { tipo: 'porcentaje' | 'fijo'; bp: number; montoCent: number; meses: number | null };
 }
 export interface TerminosEquipo {
+  duracionMeses?: Duracion;
+  inscripcion?: Inscripcion;
   parteLalanBp: number;
   soporte: { cobra: boolean; bp: number };
   costos: 'iguales';
@@ -26,6 +42,27 @@ export interface Contrato {
   vigenteDesde: string; vigenteHasta: string | null; moneda: string;
   terminos: TerminosEmbajador | TerminosEquipo; notas: string | null;
   creadoEn: string; firmadoEn: string | null;
+  /** Cuándo vence (de la duración) y cuántos días le quedan; null = no vence */
+  vence?: string | null; diasParaVencer?: number | null;
+  inscripcionPagadaEn?: string | null; inscripcionMedio?: string | null; inscripcionReferencia?: string | null;
+  /** El contrato firmado en papel, subido (PDF o foto) */
+  archivos?: ArchivoContrato[];
+  /** Hay texto editado a mano (si no, el PDF sale del modelo) */
+  texto?: unknown;
+}
+
+export interface ArchivoContrato { id: string; contratoId: string; nombre: string; tipo: string; tamano: number; subidoEn: string; archivadoEn: string | null }
+
+export interface Clausula { titulo: string; parrafos: string[] }
+export interface TextoContrato { clausulas: Clausula[]; modelo: Clausula[]; editado: boolean; desactualizado: boolean; sePuedeEditar: boolean }
+
+/** "vence en 12 días", "venció hace 3 días", "vence hoy" */
+export function venceTexto(dias: number | null | undefined): string | null {
+  if (dias === null || dias === undefined) return null;
+  if (dias > 1) return `vence en ${dias} días`;
+  if (dias === 1) return 'vence mañana';
+  if (dias === 0) return 'vence hoy';
+  return `venció hace ${-dias} ${dias === -1 ? 'día' : 'días'}`;
 }
 
 export interface EquipoComercial {

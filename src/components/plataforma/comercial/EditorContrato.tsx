@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { FilePlus2, FileSignature, Loader2, Lock, Save, Trash2 } from 'lucide-react';
-import { api } from '../../../services/api';
+import { AlertTriangle, Archive, Check, FilePlus2, FileSignature, FileText, Loader2, Lock, Paperclip, PenLine, Save, Trash2, Upload, Wallet } from 'lucide-react';
+import { api, blobProtegido, subirArchivo } from '../../../services/api';
 import { useApp } from '../../../context/AppContext';
 import { IOSModal } from '../../ui/IOSModal';
 import { CampoNumero } from '../../ui/CampoNumero';
 import { comoPregunta, useConfirmar } from '../../ui/ModalConfirmar';
 import { usePuedeEquipo } from '../../../hooks/usePuedeEquipo';
 import {
-  Contrato, dia, dinero, esTerminosEquipo, MONEDAS, pct, resumenContrato, TerminosEmbajador, TerminosEquipo,
+  Contrato, dia, dinero, Duracion, esTerminosEquipo, Inscripcion, MONEDAS, NivelInscripcion, pct, resumenContrato, TerminosEmbajador, TerminosEquipo,
+  venceTexto,
 } from './tipos';
+import { EditorTextoContrato } from './EditorTextoContrato';
 
 const CAMPO = 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-[0.8125rem] text-slate-900 dark:text-white';
 /** Para números cortos (porcentajes, montos): sin w-full, que pisaría el ancho */
@@ -27,6 +29,16 @@ const primeroDelMesQueViene = () => {
 const inicioDelDia = (d: string) => new Date(`${d}T00:00:00-04:00`).toISOString();
 
 interface Borrador { id?: string; vigenteDesde: string; moneda: string; terminos: TerminosEmbajador | TerminosEquipo; notas: string }
+
+/** Los términos de la versión nueva a partir de la firmada: misma duración; la inscripción pasa a ser la renovación */
+function renovar(t: TerminosEmbajador | TerminosEquipo, iniciales: TerminosEmbajador | TerminosEquipo): TerminosEmbajador | TerminosEquipo {
+  const duracionMeses = t.duracionMeses === undefined ? iniciales.duracionMeses : t.duracionMeses;
+  if (!esTerminosEquipo(t)) return { ...t, duracionMeses };
+  const i = t.inscripcion;
+  const base = (iniciales as TerminosEquipo).inscripcion!;
+  const inscripcion = i ? { ...i, montoCent: i.fundador ? 0 : i.renovacionCent } : base;
+  return { ...t, duracionMeses, inscripcion };
+}
 
 const ESTADO: Record<Contrato['estado'], { texto: string; clase: string }> = {
   firmado: { texto: 'Firmado', clase: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' },
@@ -51,10 +63,94 @@ const Porcentaje: React.FC<{ bp: number; onCambio: (bp: number) => void; etiquet
   </label>
 );
 
+/** Cuánto dura: el socio y el embajador firman por un tiempo y renuevan */
+const DuracionContrato: React.FC<{ valor: Duracion | undefined; onCambio: (v: Duracion) => void; desde: string; deshabilitado?: boolean }> = ({ valor, onCambio, desde, deshabilitado }) => {
+  const meses = valor ?? null;
+  let fin: string | null = null;
+  if (meses && desde) {
+    const d = new Date(`${desde}T12:00:00`);
+    const dia0 = d.getDate();
+    d.setDate(1); d.setMonth(d.getMonth() + meses);
+    d.setDate(Math.min(dia0, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+    fin = d.toLocaleDateString('es-DO', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+  return (
+    <div className="space-y-1">
+      <div className={ETIQUETA}>Cuánto dura</div>
+      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Cuánto dura">
+        {[6, 12, 24].map((n) => (
+          <button key={n} type="button" disabled={deshabilitado} aria-pressed={meses === n} onClick={() => onCambio(n)} className={chip(meses === n)}>{n === 12 ? '1 año' : n === 24 ? '2 años' : '6 meses'}</button>
+        ))}
+        <label className="flex items-center gap-1.5 text-[0.8125rem]">
+          <CampoNumero valor={meses ?? undefined} conMiles={false} decimales={0} onCambio={(n) => onCambio(n ? Math.min(60, Math.max(1, Math.round(n))) : null)} aria-label="Meses que dura" className={`${CAMPO_CORTO} w-20`} />
+          meses
+        </label>
+        <button type="button" disabled={deshabilitado} aria-pressed={meses === null} onClick={() => onCambio(null)} className={chip(meses === null)}>Sin fecha de fin</button>
+      </div>
+      <p className={AYUDA}>
+        {fin ? <>Vence el <b>{fin}</b>. Desde ese día deja de cobrar hasta que se firme la renovación. Te aviso 30 días antes, 7 días antes y el día que vence.</> : 'Sigue hasta que alguien lo termine.'}
+      </p>
+    </div>
+  );
+};
+
+/** Lo que paga el socio por entrar y renovar. Montos libres; los niveles son atajos */
+const InscripcionSocio: React.FC<{ i: Inscripcion; moneda: string; niveles: NivelInscripcion[]; onCambio: (i: Inscripcion) => void; conRenovacion: boolean }> = ({ i, moneda, niveles, onCambio, conRenovacion }) => {
+  const elegido = niveles.find((n) => (n.clave === 'fundador' ? i.fundador : !i.fundador && n.montoCent === i.montoCent && n.incluye === i.incluye));
+  return (
+    <div className="space-y-3 rounded-xl bg-slate-50/70 dark:bg-neutral-800/40 p-3">
+      <div className="space-y-1">
+        <div className={ETIQUETA}>Inscripción del socio</div>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Atajos de inscripción">
+          {niveles.map((n) => (
+            <button key={n.clave} type="button" aria-pressed={elegido?.clave === n.clave}
+              onClick={() => onCambio({ ...i, fundador: n.clave === 'fundador', montoCent: n.montoCent, incluye: n.incluye, renovacionCent: n.clave === 'fundador' ? 0 : n.montoCent })}
+              className={chip(elegido?.clave === n.clave)}>
+              {n.nombre}{n.montoCent ? ` · ${dinero(n.montoCent, 'DOP')}` : ' · gratis'}
+            </button>
+          ))}
+        </div>
+        <p className={AYUDA}>Son atajos: el monto y lo que incluye se escriben como quieras.</p>
+      </div>
+      {i.fundador ? (
+        <p className="text-[0.8125rem] text-slate-700 dark:text-neutral-200">Socio fundador: entra sin pagar inscripción. Queda escrito en su contrato para que nadie más lo reclame.</p>
+      ) : (
+        <div className="space-y-1">
+          <div className={ETIQUETA}>Paga al firmar ({moneda})</div>
+          <CampoNumero valor={i.montoCent / 100} decimales={2} onCambio={(n) => onCambio({ ...i, montoCent: Math.max(0, Math.round((n ?? 0) * 100)) })} aria-label="Monto de la inscripción" className={`${CAMPO_CORTO} w-40`} />
+        </div>
+      )}
+      <label className="space-y-1 block">
+        <span className={ETIQUETA}>Qué recibe con ella</span>
+        <textarea value={i.incluye} onChange={(e) => onCambio({ ...i, incluye: e.target.value })} rows={2} maxLength={300} className={CAMPO} placeholder="Entrenamiento, su portal, cuenta demo, volantes…" />
+      </label>
+      {conRenovacion && (
+        <div className="grid sm:grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <div className={ETIQUETA}>Para renovar paga ({moneda})</div>
+            <CampoNumero valor={i.renovacionCent / 100} decimales={2} onCambio={(n) => onCambio({ ...i, renovacionCent: Math.max(0, Math.round((n ?? 0) * 100)) })} aria-label="Monto de la renovación" className={`${CAMPO_CORTO} w-40`} />
+          </div>
+          <div className="space-y-1">
+            <div className={ETIQUETA}>Renueva gratis si llega a</div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <label className="flex items-center gap-1.5 text-[0.8125rem]">
+                <CampoNumero valor={i.renovacionGratisConSalones ?? undefined} conMiles={false} decimales={0}
+                  onCambio={(n) => onCambio({ ...i, renovacionGratisConSalones: n ? Math.max(1, Math.round(n)) : null })} aria-label="Salones para renovar gratis" className={`${CAMPO_CORTO} w-20`} />
+                salones pagando
+              </label>
+            </div>
+            <p className={AYUDA}>Vacío = siempre paga la renovación.</p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 /** Lo que gana un embajador */
 const TerminosDeEmbajador: React.FC<{ t: TerminosEmbajador; moneda: string; onCambio: (t: TerminosEmbajador) => void }> = ({ t, moneda, onCambio }) => {
   const k = t.comision;
-  const poner = (c: Partial<TerminosEmbajador['comision']>) => onCambio({ comision: { ...k, ...c } });
+  const poner = (c: Partial<TerminosEmbajador['comision']>) => onCambio({ ...t, comision: { ...k, ...c } });
   return (
     <div className="space-y-3">
       <div className="space-y-1">
@@ -121,15 +217,139 @@ const TerminosDeEquipo: React.FC<{ t: TerminosEquipo; onCambio: (t: TerminosEqui
   </div>
 );
 
-/** Una versión del contrato, como se lee */
-const Version: React.FC<{ c: Contrato }> = ({ c }) => {
-  const t = c.terminos;
+/** Abrir un PDF protegido en otra pestaña (en iPhone, en la misma) */
+const abrir = async (ruta: string) => {
+  const url = await blobProtegido(ruta);
+  const w = window.open(url, '_blank');
+  if (!w) window.location.href = url;
+};
+
+const MEDIOS = [
+  { id: 'transferencia', nombre: 'Transferencia' }, { id: 'efectivo', nombre: 'Efectivo' }, { id: 'tarjeta', nombre: 'Tarjeta' }, { id: 'otro', nombre: 'Otro' },
+];
+
+/** Anotar que pagó la inscripción */
+const AnotarInscripcion: React.FC<{ c: Contrato; onListo: () => void; onCerrar: () => void }> = ({ c, onListo, onCerrar }) => {
+  const { showToast } = useApp();
+  const [fecha, setFecha] = useState(new Date().toLocaleDateString('en-CA'));
+  const [medio, setMedio] = useState('transferencia');
+  const [referencia, setReferencia] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const guardar = async () => {
+    setOcupado(true);
+    try {
+      await api.post(`/plataforma/comercial/contratos/${c.id}/inscripcion`, { pagada: true, fecha: inicioDelDia(fecha), medio, referencia: referencia.trim() || undefined });
+      showToast('Inscripción anotada', 'Queda en el contrato.', 'success');
+      onListo();
+    } catch (e) { showToast('No se pudo anotar', (e as Error).message, 'warning'); } finally { setOcupado(false); }
+  };
   return (
-    <div className="space-y-1">
+    <div className="rounded-xl border border-slate-200 dark:border-neutral-700 p-3 space-y-2">
+      <div className="grid sm:grid-cols-3 gap-2">
+        <label className="space-y-1 block"><span className={ETIQUETA}>Pagó el</span><input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className={CAMPO} /></label>
+        <label className="space-y-1 block"><span className={ETIQUETA}>Cómo</span>
+          <select value={medio} onChange={(e) => setMedio(e.target.value)} className={CAMPO}>{MEDIOS.map((m) => <option key={m.id} value={m.id}>{m.nombre}</option>)}</select>
+        </label>
+        <label className="space-y-1 block"><span className={ETIQUETA}>Referencia</span><input value={referencia} onChange={(e) => setReferencia(e.target.value)} maxLength={120} className={CAMPO} placeholder="Opcional" /></label>
+      </div>
+      <div className="flex gap-2">
+        <button type="button" onClick={() => void guardar()} disabled={ocupado} className="px-3 py-2 rounded-xl bg-[var(--primary)] text-white text-[0.8125rem] font-bold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer">
+          {ocupado ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />} Anotar pago
+        </button>
+        <button type="button" onClick={onCerrar} className="px-3 py-2 rounded-xl text-[0.8125rem] font-bold text-slate-500 cursor-pointer">Cancelar</button>
+      </div>
+    </div>
+  );
+};
+
+/** El contrato en papel: el PDF para imprimir, el texto editable y el firmado que se sube */
+const Papeles: React.FC<{ c: Contrato; esSuperAdmin: boolean; onCambio: () => void; onEditarTexto: () => void }> = ({ c, esSuperAdmin, onCambio, onEditarTexto }) => {
+  const { showToast } = useApp();
+  const { confirmar, modalConfirmar } = useConfirmar();
+  const [subiendo, setSubiendo] = useState(false);
+  const input = React.useRef<HTMLInputElement>(null);
+  const archivos = (c.archivos ?? []).filter((a) => !a.archivadoEn);
+  const subir = async (f: File | undefined) => {
+    if (!f) return;
+    setSubiendo(true);
+    try {
+      const fd = new FormData(); fd.append('archivo', f);
+      await subirArchivo(`/plataforma/comercial/contratos/${c.id}/archivos`, fd, { deLaCadena: true });
+      showToast('Contrato firmado subido', f.name, 'success');
+      onCambio();
+    } catch (e) { showToast('No se pudo subir', (e as Error).message, 'warning'); } finally { setSubiendo(false); if (input.current) input.current.value = ''; }
+  };
+  const archivar = async (id: string, nombre: string) => {
+    if (!(await confirmar({ titulo: '¿Archivar este archivo?', mensaje: `«${nombre}» deja de verse aquí, pero no se borra: queda en el historial.`, textoConfirmar: 'Archivar', tono: 'peligro' }))) return;
+    try { await api.post(`/plataforma/comercial/contratos/${c.id}/archivos/${id}/archivar`, {}); onCambio(); }
+    catch (e) { showToast('No se pudo archivar', (e as Error).message, 'warning'); }
+  };
+  const BOTON = 'px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-neutral-800 text-[0.75rem] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50';
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1.5">
+        <button type="button" onClick={() => void abrir(`/plataforma/comercial/contratos/${c.id}/modelo`).catch((e) => showToast('No se pudo abrir', (e as Error).message, 'warning'))} className={BOTON}>
+          <FileText className="w-3.5 h-3.5" /> Contrato en PDF
+        </button>
+        <button type="button" onClick={onEditarTexto} className={BOTON}>
+          <PenLine className="w-3.5 h-3.5" /> {c.estado === 'borrador' ? 'Editar el texto' : 'Ver el texto'}{c.texto ? ' (editado)' : ''}
+        </button>
+        {esSuperAdmin && (
+          <>
+            <button type="button" onClick={() => input.current?.click()} disabled={subiendo} className={BOTON}>
+              {subiendo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />} Subir el firmado
+            </button>
+            <input ref={input} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => void subir(e.target.files?.[0])} aria-label="Contrato firmado" />
+          </>
+        )}
+      </div>
+      {archivos.length > 0 && (
+        <ul className="space-y-1">
+          {archivos.map((a) => (
+            <li key={a.id} className="flex items-center gap-2 text-[0.75rem]">
+              <Paperclip className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <button type="button" onClick={() => void abrir(`/plataforma/comercial/contratos/${c.id}/archivos/${a.id}`).catch((e) => showToast('No se pudo abrir', (e as Error).message, 'warning'))}
+                className="font-semibold text-[var(--primary)] underline-offset-2 hover:underline truncate cursor-pointer text-left">{a.nombre}</button>
+              <span className="text-slate-400 dark:text-neutral-500 shrink-0">subido el {dia(a.subidoEn)}</span>
+              {esSuperAdmin && (
+                <button type="button" onClick={() => void archivar(a.id, a.nombre)} aria-label={`Archivar ${a.nombre}`} className="ml-auto p-1 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer"><Archive className="w-3.5 h-3.5" /></button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {c.estado === 'firmado' && !archivos.length && <p className={AYUDA}>Todavía no se subió el contrato firmado en papel.</p>}
+      {modalConfirmar}
+    </div>
+  );
+};
+
+/** Una versión del contrato, como se lee */
+const Version: React.FC<{ c: Contrato; esSuperAdmin: boolean; onCambio: () => void; onEditarTexto: () => void }> = ({ c, esSuperAdmin, onCambio, onEditarTexto }) => {
+  const t = c.terminos;
+  const [anotando, setAnotando] = useState(false);
+  const { showToast } = useApp();
+  const { confirmar, modalConfirmar } = useConfirmar();
+  const vence = venceTexto(c.diasParaVencer);
+  const insc = esTerminosEquipo(t) ? t.inscripcion : undefined;
+  const quitarPago = async () => {
+    if (!(await confirmar({ titulo: '¿Quitar el pago de la inscripción?', mensaje: 'Úsalo solo si se anotó por error.', textoConfirmar: 'Quitar', tono: 'peligro' }))) return;
+    try { await api.post(`/plataforma/comercial/contratos/${c.id}/inscripcion`, { pagada: false }); onCambio(); }
+    catch (e) { showToast('No se pudo quitar', (e as Error).message, 'warning'); }
+  };
+  return (
+    <div className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-2">
         <b className="text-[0.8125rem]">Versión {c.version}</b>
         <span className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-bold ${ESTADO[c.estado].clase}`}>{ESTADO[c.estado].texto}</span>
-        <span className="text-[0.75rem] text-slate-500 dark:text-neutral-400">desde el {dia(c.vigenteDesde)}{c.vigenteHasta ? ` hasta el ${dia(c.vigenteHasta)}` : ''} · {c.moneda}</span>
+        <span className="text-[0.75rem] text-slate-500 dark:text-neutral-400">
+          desde el {dia(c.vigenteDesde)}{c.vigenteHasta ? ` hasta el ${dia(c.vigenteHasta)}` : c.vence ? `, vence el ${dia(c.vence)}` : ', sin fecha de fin'} · {c.moneda}
+        </span>
+        {c.estado === 'firmado' && vence && c.diasParaVencer !== null && c.diasParaVencer !== undefined && c.diasParaVencer <= 30 && (
+          <span className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-bold flex items-center gap-1 ${c.diasParaVencer <= 0 ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'}`}>
+            <AlertTriangle className="w-3 h-3" /> {c.diasParaVencer <= 0 ? `${vence[0].toUpperCase()}${vence.slice(1)}: no cobra hasta renovar` : vence}
+          </span>
+        )}
       </div>
       <p className="text-[0.8125rem] text-slate-700 dark:text-neutral-200">{resumenContrato(c)}</p>
       {esTerminosEquipo(t) && (
@@ -138,9 +358,38 @@ const Version: React.FC<{ c: Contrato }> = ({ c }) => {
           Plan Gratis: la diferencia la pone {t.diferencia.planGratis === 'lalan' ? 'Lalan' : 'el equipo'} · promociones: {t.diferencia.promociones === 'lalan' ? 'Lalan' : 'el equipo'}
         </p>
       )}
+      {insc && c.estado !== 'descartado' && (
+        <div className="flex flex-wrap items-center gap-2 text-[0.75rem]">
+          <Wallet className="w-3.5 h-3.5 text-slate-400" />
+          {insc.fundador || insc.montoCent === 0 ? (
+            <span className="text-slate-600 dark:text-neutral-300">Socio fundador: sin inscripción</span>
+          ) : (
+            <>
+              <span className="text-slate-600 dark:text-neutral-300">Inscripción {dinero(insc.montoCent, c.moneda)}
+                {insc.renovacionCent > 0 ? ` · renovación ${dinero(insc.renovacionCent, c.moneda)}${insc.renovacionGratisConSalones ? ` (gratis con ${insc.renovacionGratisConSalones} salones)` : ''}` : ''}</span>
+              {c.inscripcionPagadaEn ? (
+                <span className="px-2 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                  Pagada el {dia(c.inscripcionPagadaEn)}{c.inscripcionReferencia ? ` · ${c.inscripcionReferencia}` : ''}
+                </span>
+              ) : (
+                <span className="px-2 py-0.5 rounded-full font-bold bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">Sin pagar</span>
+              )}
+              {esSuperAdmin && !c.inscripcionPagadaEn && !anotando && (
+                <button type="button" onClick={() => setAnotando(true)} className="font-bold text-[var(--primary)] cursor-pointer">Anotar pago</button>
+              )}
+              {esSuperAdmin && c.inscripcionPagadaEn && (
+                <button type="button" onClick={() => void quitarPago()} className="font-bold text-slate-400 hover:text-rose-600 cursor-pointer">Quitar</button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      {anotando && <AnotarInscripcion c={c} onListo={() => { setAnotando(false); onCambio(); }} onCerrar={() => setAnotando(false)} />}
       {!esTerminosEquipo(t) && t.comision.tipo === 'fijo' && <p className="text-[0.75rem] text-slate-500 dark:text-neutral-400">{dinero(t.comision.montoCent, c.moneda)} por salón al mes</p>}
       {c.notas && <p className="text-[0.75rem] text-slate-500 dark:text-neutral-400 italic">«{c.notas}»</p>}
       {c.firmadoEn && <p className="text-[0.6875rem] text-slate-400 dark:text-neutral-500 flex items-center gap-1"><Lock className="w-3 h-3" /> Firmado el {dia(c.firmadoEn)}. No se cambia: para otros términos se hace una versión nueva.</p>}
+      {c.estado === 'firmado' && <div className="pt-1"><Papeles c={c} esSuperAdmin={esSuperAdmin} onCambio={onCambio} onEditarTexto={onEditarTexto} /></div>}
+      {modalConfirmar}
     </div>
   );
 };
@@ -160,6 +409,8 @@ export const EditorContrato: React.FC<{
   const puedePreparar = esSuperAdmin || (!esDeEquipo && puede('comercial.embajadores'));
   const [lista, setLista] = useState<Contrato[] | null>(null);
   const [iniciales, setIniciales] = useState<TerminosEmbajador | TerminosEquipo | null>(null);
+  const [niveles, setNiveles] = useState<NivelInscripcion[]>([]);
+  const [textoDe, setTextoDe] = useState<string | null>(null);
   const [b, setB] = useState<Borrador | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
@@ -167,9 +418,10 @@ export const EditorContrato: React.FC<{
 
   const cargar = useCallback(async () => {
     try {
-      const r = await api.get<{ contratos: Contrato[]; iniciales: TerminosEmbajador | TerminosEquipo }>(`/plataforma/comercial/contratos?${q}`);
+      const r = await api.get<{ contratos: Contrato[]; iniciales: TerminosEmbajador | TerminosEquipo; niveles?: NivelInscripcion[] }>(`/plataforma/comercial/contratos?${q}`);
       setLista(r.contratos);
       setIniciales(r.iniciales);
+      setNiveles(r.niveles ?? []);
       const abiertoB = r.contratos.find((c) => c.estado === 'borrador');
       setB(abiertoB ? { id: abiertoB.id, vigenteDesde: abiertoB.vigenteDesde.slice(0, 10), moneda: abiertoB.moneda, terminos: abiertoB.terminos, notas: abiertoB.notas ?? '' } : null);
     } catch (e) { setError((e as Error).message); }
@@ -181,7 +433,8 @@ export const EditorContrato: React.FC<{
     setB({
       vigenteDesde: firmado ? primeroDelMesQueViene() : new Date().toLocaleDateString('en-CA'),
       moneda: firmado?.moneda ?? 'USD',
-      terminos: firmado?.terminos ?? iniciales!,
+      // Una renovación copia los términos; un socio que ya pagó su inscripción renueva con el monto de renovación
+      terminos: firmado ? renovar(firmado.terminos, iniciales!) : iniciales!,
       notas: '',
     });
   };
@@ -250,6 +503,15 @@ export const EditorContrato: React.FC<{
                 <span className={AYUDA}>Si un salón paga en otra moneda, se convierte con la tasa del día del cobro y la tasa queda guardada.</span>
               </label>
             </div>
+            <DuracionContrato valor={b.terminos.duracionMeses} desde={b.vigenteDesde} deshabilitado={!puedePreparar} onCambio={(duracionMeses) => setB({ ...b, terminos: { ...b.terminos, duracionMeses } })} />
+            {esDeEquipo && (b.terminos as TerminosEquipo).inscripcion && (
+              <InscripcionSocio i={(b.terminos as TerminosEquipo).inscripcion!} moneda={b.moneda} niveles={niveles} conRenovacion={!!b.terminos.duracionMeses}
+                onCambio={(inscripcion) => setB({ ...b, terminos: { ...(b.terminos as TerminosEquipo), inscripcion } })} />
+            )}
+            {esDeEquipo && !(b.terminos as TerminosEquipo).inscripcion && esSuperAdmin && (
+              <button type="button" onClick={() => setB({ ...b, terminos: { ...(b.terminos as TerminosEquipo), inscripcion: (iniciales as TerminosEquipo).inscripcion } })}
+                className="text-[0.8125rem] font-bold text-[var(--primary)] cursor-pointer">+ Ponerle inscripción</button>
+            )}
             {esDeEquipo
               ? <TerminosDeEquipo t={b.terminos as TerminosEquipo} onCambio={(terminos) => setB({ ...b, terminos })} />
               : <TerminosDeEmbajador t={b.terminos as TerminosEmbajador} moneda={b.moneda} onCambio={(terminos) => setB({ ...b, terminos })} />}
@@ -269,6 +531,14 @@ export const EditorContrato: React.FC<{
                     <FileSignature className="w-3.5 h-3.5" /> Firmar
                   </button>
                 )}
+                <button type="button" onClick={() => void guardar().then((id) => id && abrir(`/plataforma/comercial/contratos/${id}/modelo`)).catch((e) => setError((e as Error).message))} disabled={ocupado}
+                  className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-neutral-800 text-[0.8125rem] font-bold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer">
+                  <FileText className="w-3.5 h-3.5" /> Ver en PDF
+                </button>
+                <button type="button" onClick={() => void guardar().then((id) => id && setTextoDe(id))} disabled={ocupado}
+                  className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-neutral-800 text-[0.8125rem] font-bold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer">
+                  <PenLine className="w-3.5 h-3.5" /> Editar el texto
+                </button>
                 <button type="button" onClick={() => void descartar()} disabled={ocupado}
                   className="px-3 py-2 rounded-xl text-rose-600 text-[0.8125rem] font-bold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer">
                   <Trash2 className="w-3.5 h-3.5" /> Descartar
@@ -289,12 +559,17 @@ export const EditorContrato: React.FC<{
           <section className="space-y-2" aria-label="Versiones">
             <div className="text-[0.75rem] font-bold uppercase tracking-wider text-slate-500 dark:text-neutral-400">Versiones</div>
             <ul className="space-y-2">
-              {historial.map((c) => <li key={c.id} className="rounded-2xl border border-slate-200 dark:border-neutral-800 p-3"><Version c={c} /></li>)}
+              {historial.map((c) => (
+                <li key={c.id} className="rounded-2xl border border-slate-200 dark:border-neutral-800 p-3">
+                  <Version c={c} esSuperAdmin={esSuperAdmin} onCambio={() => { void cargar(); onCambio?.(); }} onEditarTexto={() => setTextoDe(c.id)} />
+                </li>
+              ))}
             </ul>
           </section>
         )}
       </div>
       {modalConfirmar}
+      {textoDe && <EditorTextoContrato contratoId={textoDe} onCerrar={() => { setTextoDe(null); void cargar(); }} />}
     </IOSModal>
   );
 };
