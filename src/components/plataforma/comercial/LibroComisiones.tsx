@@ -21,15 +21,19 @@ interface Mes {
   totales: { cobradoCent: number; mantenimientoCent: number; lalanCent: number; equiposCent: number; embajadoresCent: number; diferenciaCent: number };
   salones: Salon[]; absorbe: Linea[]; avisos: { tipo: string; id: string; texto: string }[];
 }
-interface Fila { tipo: 'equipo' | 'embajador'; id: string; nombre: string; equipo: string | null; moneda: string; ganadoCent: number; pagadoCent: number; saldoCent: number }
-interface Estados { tasaDolar: number; lista: Fila[]; lalan: { parteCent: number; mantenimientoCent: number } | null }
+interface Fila {
+  tipo: 'equipo' | 'embajador'; id: string; nombre: string; equipo: string | null; moneda: string;
+  ganadoCent: number; pagadoCent: number; saldoCent: number; disponibleCent: number; enEsperaCent: number; aPagarCent: number; firmeEl: string | null;
+}
+interface ReglasPago { diasFirme: number; minimoCent: number }
+interface Estados { tasaDolar: number; lista: Fila[]; lalan: { parteCent: number; mantenimientoCent: number } | null; reglas: ReglasPago }
 interface Detalle {
   lineas: { id: string; mes: string; mesOrigen: string; tipo: string; concepto: string; montoCent: number; salon: { id: string; nombre: string } | null }[];
   pagos: { id: string; montoCent: number; moneda: string; tasa: number; montoDopCent: number; medio: string; referencia: string | null; pagadoEn: string; estado: string; anuladoMotivo: string | null; registradoNombre: string | null }[];
 }
 
 const pesos = (c: number) => dinero(c, 'DOP');
-const CONCEPTO: Record<string, string> = { ia: 'IA', voz: 'voz', llamadas: 'llamadas', banco: 'banco', servidores: 'servidores y demás', comision: 'comisión', parte: 'parte', absorbe: 'lo pone Lalan' };
+const CONCEPTO: Record<string, string> = { soporte: 'por dar soporte', ia: 'IA', voz: 'voz', llamadas: 'llamadas', banco: 'banco', servidores: 'servidores y demás', comision: 'comisión', parte: 'parte', absorbe: 'lo pone Lalan' };
 const diaCorto = (iso: string) => new Date(iso).toLocaleDateString('es-DO', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Santo_Domingo' });
 const hoy = () => new Date(Date.now() - 4 * 3_600_000).toISOString().slice(0, 10);
 
@@ -55,7 +59,7 @@ const Reparto: React.FC<{ s: Salon; nombres: Mes['nombres'] }> = ({ s, nombres }
         )}
         {otros.map((l, i) => (
           <span key={i} className={`${PILDORA} ${l.montoCent < 0 ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-200' : l.quien === 'embajador' ? 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-200' : l.quien === 'equipo' ? 'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-200' : 'bg-[var(--primary)]/10 text-[var(--primary)]'}`}>
-            {quien(l)}{l.quien === 'embajador' ? ' (comisión)' : ''} {pesos(l.montoCent)}
+            {quien(l)}{l.quien === 'embajador' ? ' (comisión)' : l.concepto === 'soporte' ? ' (soporte)' : ''} {pesos(l.montoCent)}
           </span>
         ))}
       </div>
@@ -66,10 +70,14 @@ const Reparto: React.FC<{ s: Salon; nombres: Mes['nombres'] }> = ({ s, nombres }
 
 /** Pagarle a un equipo o embajador lo que tiene ganado (solo el super admin) */
 const FormPagar: React.FC<{ f: Fila; tasa: number; onListo: (d: Detalle) => void; onCancelar: () => void }> = ({ f, tasa, onListo, onCancelar }) => {
-  const sugerido = f.moneda === 'USD' ? Math.round(f.saldoCent / tasa) / 100 : f.saldoCent / 100;
+  // Lo que toca: lo firme (si no llega al mínimo, igual se propone lo firme)
+  const base = f.aPagarCent || f.disponibleCent;
+  const sugerido = f.moneda === 'USD' ? Math.round(base / tasa) / 100 : base / 100;
   const [v, setV] = useState({ monto: sugerido > 0 ? sugerido : null as number | null, moneda: f.moneda, tasa: null as number | null, medio: 'transferencia' as MedioPago, referencia: '', pagadoEn: hoy(), notas: '' });
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const enPesos = v.monto ? Math.round(v.monto * 100 * (v.moneda === 'DOP' ? 1 : v.tasa ?? tasa)) : 0;
+  const adelanto = enPesos > f.disponibleCent;
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!v.monto) { setError('Escribe cuánto le pagaste.'); return; }
@@ -106,6 +114,10 @@ const FormPagar: React.FC<{ f: Fila; tasa: number; onListo: (d: Detalle) => void
         <label className="space-y-1 block sm:col-span-2"><span className={ETIQUETA}>Referencia</span>
           <input maxLength={120} value={v.referencia} onChange={(e) => setV({ ...v, referencia: e.target.value })} className={CAMPO} placeholder="N.º de transferencia" /></label>
       </div>
+      {adelanto && (
+        <p className="text-[0.75rem] text-amber-700 dark:text-amber-300 flex items-start gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+          Le estás adelantando: firme solo hay {pesos(f.disponibleCent)}. Si algún salón devuelve su pago, se le descuenta de lo próximo.</p>
+      )}
       {error && <p className="text-[0.75rem] font-semibold text-rose-600" role="alert">{error}</p>}
       <button type="submit" disabled={ocupado} className="px-3 py-2 rounded-xl bg-[var(--primary)] text-white text-[0.8125rem] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60">
         {ocupado ? <Loader2 className="w-4 h-4 animate-spin" /> : <Receipt className="w-4 h-4" />} Registrar pago
@@ -140,9 +152,15 @@ const FilaEstado: React.FC<{ f: Fila; tasa: number; esSuperAdmin: boolean; onCam
             {f.equipo && <span className="text-[0.6875rem] text-slate-500 dark:text-neutral-400">{f.equipo}</span>}
           </div>
           <p className="text-[0.75rem] text-slate-500 dark:text-neutral-400">Ganado {pesos(f.ganadoCent)} · pagado {pesos(f.pagadoCent)}{f.moneda === 'USD' ? ' · cobra en US$' : ''}</p>
+          {f.saldoCent > 0 && (
+            <p className="text-[0.6875rem] text-slate-500 dark:text-neutral-400">
+              Firme {pesos(f.disponibleCent)}{f.enEsperaCent > 0 ? ` · espera ${pesos(f.enEsperaCent)}${f.firmeEl ? ` hasta el ${diaCorto(f.firmeEl)}` : ''}` : ''}
+              {f.disponibleCent > 0 && !f.aPagarCent ? ' · no llega al mínimo' : ''}
+            </p>
+          )}
         </div>
-        <span className={`ml-auto text-[0.875rem] font-bold tabular-nums ${f.saldoCent < 0 ? 'text-rose-600' : f.saldoCent > 0 ? 'text-emerald-600' : 'text-slate-500 dark:text-neutral-400'}`}>
-          {f.saldoCent === 0 ? 'Al día' : `Se le debe ${pesos(f.saldoCent)}`}
+        <span className={`ml-auto text-right text-[0.875rem] font-bold tabular-nums ${f.saldoCent < 0 ? 'text-rose-600' : f.aPagarCent > 0 ? 'text-emerald-600' : 'text-slate-500 dark:text-neutral-400'}`}>
+          {f.saldoCent === 0 ? 'Al día' : f.saldoCent < 0 ? `Debe ${pesos(-f.saldoCent)}` : f.aPagarCent > 0 ? `Toca pagar ${pesos(f.aPagarCent)}` : `Se le debe ${pesos(f.saldoCent)}`}
         </span>
         <ChevronDown className={`w-4 h-4 text-slate-400 dark:text-neutral-500 shrink-0 transition-transform ${abierto ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
@@ -193,6 +211,38 @@ const FilaEstado: React.FC<{ f: Fila; tasa: number; esSuperAdmin: boolean; onCam
       )}
       {modalConfirmar}
     </li>
+  );
+};
+
+/** Cuándo se paga: lo de un mes queda firme unos días después y se paga desde un mínimo */
+const Reglas: React.FC<{ r: ReglasPago; editable: boolean; onCambio: () => void }> = ({ r, editable, onCambio }) => {
+  const { showToast } = useApp();
+  const [editar, setEditar] = useState<{ dias: number | null; minimo: number | null } | null>(null);
+  const guardar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editar) return;
+    try { await api.put('/plataforma/comisiones/reglas', { diasFirme: editar.dias ?? 0, minimo: editar.minimo ?? 0 }); setEditar(null); onCambio(); }
+    catch (err) { showToast('No se pudo guardar', (err as Error).message, 'warning'); }
+  };
+  if (editar) {
+    return (
+      <form onSubmit={guardar} className={`${TARJETA} grid sm:grid-cols-[1fr_1fr_auto] gap-2 items-end`}>
+        <label className="space-y-1 block"><span className={ETIQUETA}>Días para que quede firme</span>
+          <CampoNumero valor={editar.dias} onCambio={(n) => setEditar({ ...editar, dias: n })} decimales={0} aria-label="Días para que quede firme" className={CAMPO} /></label>
+        <label className="space-y-1 block"><span className={ETIQUETA}>Pago mínimo (RD$)</span>
+          <CampoNumero valor={editar.minimo} onCambio={(n) => setEditar({ ...editar, minimo: n })} decimales={2} aria-label="Pago mínimo" className={CAMPO} /></label>
+        <div className="flex gap-1.5">
+          <button type="submit" className="px-3 py-2 rounded-xl bg-[var(--primary)] text-white text-[0.75rem] font-bold cursor-pointer">Guardar</button>
+          <button type="button" onClick={() => setEditar(null)} className="px-3 py-2 rounded-xl text-[0.75rem] font-bold text-slate-500 dark:text-neutral-400 cursor-pointer">Cancelar</button>
+        </div>
+      </form>
+    );
+  }
+  return (
+    <p className="text-[0.75rem] text-slate-600 dark:text-neutral-300">
+      Lo de cada mes queda firme {r.diasFirme} días después de que termina, y se paga desde {pesos(r.minimoCent)}; lo que no llega espera al mes siguiente.
+      {editable && <button type="button" onClick={() => setEditar({ dias: r.diasFirme, minimo: r.minimoCent / 100 })} className="ml-1.5 font-bold text-[var(--primary)] cursor-pointer">Cambiar</button>}
+    </p>
   );
 };
 
@@ -287,6 +337,7 @@ export const LibroComisiones: React.FC = () => {
 
       <div className="pt-2 space-y-2">
         <div className="text-[0.75rem] font-bold uppercase tracking-wider text-slate-500 dark:text-neutral-400">Estados de cuenta (meses cerrados)</div>
+        {estados?.reglas && <Reglas r={estados.reglas} editable={esSuperAdmin} onCambio={() => void cargar()} />}
         {estados?.lalan && (
           <p className="text-[0.75rem] text-slate-600 dark:text-neutral-300">Lalan lleva {pesos(estados.lalan.parteCent)} de ganancia y {pesos(estados.lalan.mantenimientoCent)} para pagar el mantenimiento.</p>
         )}

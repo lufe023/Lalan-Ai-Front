@@ -129,15 +129,17 @@ export const IOSTabBar: React.FC = () => {
     { id: 'price-lists', label: 'Precios', icon: Tag },
     // Solo el dueño de la plataforma: la landing y el libro del piloto
     ...(currentUser?.role === 'super_admin' || currentUser?.role === 'support'
-      ? [{ id: 'plataforma' as ScreenName, label: currentUser?.role === 'support' ? 'Clientes' : 'Plataforma', icon: Globe2, badge: aplicacionesNuevas > 0 ? aplicacionesNuevas : undefined }]
+      ? [{ id: 'plataforma' as ScreenName, label: currentUser?.role === 'support' ? (currentUser.equipo?.perfil === 'embajador' ? 'Lo mío' : 'Clientes') : 'Plataforma', icon: Globe2, badge: aplicacionesNuevas > 0 ? aplicacionesNuevas : undefined }]
       : []),
   ];
   // Fuera lo que el plan no trae y lo que la dueña le apagó a la asistente
-  const tabs = todasLasPestanas.filter((t) => { const m = MODULO_DE_PESTANA[t.id]; return (!m || tieneModulo(m)) && puede(PERMISO_DE_PANTALLA[t.id]); });
+  // El embajador con entrada solo tiene su portal («Lo mío»)
+  const soloSuPortal = currentUser?.role === 'support' && currentUser.equipo?.perfil === 'embajador';
+  const tabs = todasLasPestanas.filter((t) => { const m = MODULO_DE_PESTANA[t.id]; return soloSuPortal ? t.id === 'plataforma' : (!m || tieneModulo(m)) && puede(PERMISO_DE_PANTALLA[t.id]); });
   /* Lo que el plan no trae, la dueña lo ve con candado al final del menú y
      del cajón (nunca en la barra fija): lo que no se exhibe no se vende.
      Tocarlo abre la hoja que lo explica y lleva a subir de plan. */
-  const conCandado = todasLasPestanas.filter((t) => { const m = MODULO_DE_PESTANA[t.id]; return !!m && bloqueado(m) && puede(PERMISO_DE_PANTALLA[t.id]); });
+  const conCandado = soloSuPortal ? [] : todasLasPestanas.filter((t) => { const m = MODULO_DE_PESTANA[t.id]; return !!m && bloqueado(m) && puede(PERMISO_DE_PANTALLA[t.id]); });
 
   /* El teléfono: cuatro fijas y «Más». En la computadora el menú lateral
      sigue mostrando todas. */

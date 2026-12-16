@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Archive, ArchiveRestore, ChevronDown, Copy, FileText, Loader2, Megaphone, MessageCircle, Pencil, Plus, Search, Users, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Archive, ArchiveRestore, ChevronDown, Copy, Eye, FileText, KeyRound, Loader2, LogIn, Megaphone, MessageCircle, Pencil, Plus, Search, UserX, Users, X } from 'lucide-react';
 import { api } from '../../../services/api';
 import { useApp } from '../../../context/AppContext';
 import { usePuedeEquipo } from '../../../hooks/usePuedeEquipo';
@@ -8,6 +9,9 @@ import { comoPregunta, useConfirmar } from '../../ui/ModalConfirmar';
 import { EditorContrato } from './EditorContrato';
 import { PagosYCostos } from './PagosYCostos';
 import { LibroComisiones } from './LibroComisiones';
+import { MiPortal } from './MiPortal';
+import { ClaveParaCompartir } from '../ClaveParaCompartir';
+import { BotonAtras } from '../../ui/BotonAtras';
 import {
   dia, Embajador, enlaceDe, EquipoComercial, FichaEmbajador, nombreTipo, ORIGEN, resumenContrato, TIPOS_EMBAJADOR, TipoEmbajador,
 } from './tipos';
@@ -95,15 +99,93 @@ const FormEmbajador: React.FC<{
   );
 };
 
+/**
+ * Su entrada a Lalan: con ella ve solo su portal (sus salones, su comisión,
+ * sus pagos). Solo el super admin la da o la quita.
+ */
+const EntradaEmbajador: React.FC<{ f: FichaEmbajador; onCambio: () => void; onVerPortal: () => void }> = ({ f, onCambio, onVerPortal }) => {
+  const { showToast } = useApp();
+  const { confirmar, modalConfirmar } = useConfirmar();
+  const [email, setEmail] = useState(f.entrada?.email ?? f.correo ?? '');
+  const [pidiendo, setPidiendo] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [clave, setClave] = useState<{ email: string; clave: string } | null>(null);
+  const dar = async (ev?: React.FormEvent) => {
+    ev?.preventDefault();
+    const correo = email.trim().toLowerCase();
+    if (!correo) return;
+    if (f.entrada?.activa && !(await confirmar(comoPregunta(`¿Darle una clave nueva a ${f.nombre}? La que tenía deja de servir y se le cierran las sesiones.`, 'Clave nueva')))) return;
+    setOcupado(true);
+    try {
+      const r = await api.post<{ claveTemporal: string }>(`/plataforma/soporte/embajadores/${f.id}`, { email: correo });
+      setClave({ email: correo, clave: r.claveTemporal }); setPidiendo(false); onCambio();
+    } catch (e) { showToast('No se pudo', (e as Error).message, 'warning'); } finally { setOcupado(false); }
+  };
+  const quitar = async () => {
+    if (!(await confirmar({ titulo: `¿Quitarle la entrada a ${f.nombre}?`, mensaje: 'Ya no podrá ver su portal y se le cierran las sesiones. Sus salones y comisiones no cambian; se la puedes volver a dar.', textoConfirmar: 'Quitar entrada', tono: 'peligro' }))) return;
+    try { await api.post(`/plataforma/soporte/embajadores/${f.id}/quitar`, {}); onCambio(); }
+    catch (e) { showToast('No se pudo', (e as Error).message, 'warning'); }
+  };
+  const telefono = f.telefono ? f.telefono.replace(/\D/g, '').replace(/^(809|829|849)/, '1$1') : null;
+  return (
+    <div className="space-y-1.5">
+      <div className={ETIQUETA}>Su portal</div>
+      {clave && <ClaveParaCompartir nombre={f.nombre} email={clave.email} clave={clave.clave} telefono={telefono} onListo={() => setClave(null)} />}
+      {!clave && (
+        <p className="text-[0.75rem] text-slate-600 dark:text-neutral-300">
+          {f.entrada?.activa
+            ? <>Entra con <b>{f.entrada.email}</b> y ve solo lo suyo: sus salones, su comisión y sus pagos.</>
+            : f.entrada ? <>Tenía entrada con <b>{f.entrada.email}</b>, pero está quitada.</>
+              : 'Todavía no entra a Lalan. Con entrada ve solo lo suyo: sus salones, su comisión y sus pagos.'}
+        </p>
+      )}
+      {pidiendo && (
+        <form onSubmit={dar} className="flex flex-wrap gap-1.5 items-center">
+          <input type="email" required autoFocus maxLength={120} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Su correo" aria-label="Correo con que entra" className={`${CAMPO} flex-1 min-w-[200px]`} />
+          <button type="submit" disabled={ocupado} className="px-3 py-2 rounded-xl bg-[var(--primary)] text-white text-[0.75rem] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50">{ocupado ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <LogIn className="w-3.5 h-3.5" />} Darle entrada</button>
+          <button type="button" onClick={() => setPidiendo(false)} className="px-3 py-2 rounded-xl text-[0.75rem] font-bold text-slate-500 dark:text-neutral-400 cursor-pointer">Cancelar</button>
+        </form>
+      )}
+      {!pidiendo && (
+        <div className="flex flex-wrap gap-1.5">
+          {!f.entrada?.activa && !f.archivado && <button type="button" onClick={() => setPidiendo(true)} className={BOTON}><LogIn className="w-3.5 h-3.5" /> Darle entrada</button>}
+          {f.entrada?.activa && <button type="button" onClick={() => void dar()} disabled={ocupado} className={BOTON}><KeyRound className="w-3.5 h-3.5" /> Clave nueva</button>}
+          {f.entrada?.activa && <button type="button" onClick={() => void quitar()} className={BOTON}><UserX className="w-3.5 h-3.5" /> Quitar entrada</button>}
+          <button type="button" onClick={onVerPortal} className={BOTON}><Eye className="w-3.5 h-3.5" /> Ver su portal</button>
+        </div>
+      )}
+      {modalConfirmar}
+    </div>
+  );
+};
+
+/** El portal de alguien tal como lo ve esa persona (para el super admin) */
+const VerPortal: React.FC<{ ver: { equipo: string } | { embajador: string }; nombre: string; onCerrar: () => void }> = ({ ver, nombre, onCerrar }) => createPortal(
+  <div className="fixed inset-0 z-[70] bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={`Portal de ${nombre}`} onClick={onCerrar}>
+    <div className="w-full sm:max-w-3xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-slate-50 dark:bg-neutral-950 p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
+      <div className="flex items-center gap-2">
+        <BotonAtras onVolver={onCerrar} enDialogo />
+        <div className="min-w-0">
+          <b className="text-[0.9375rem] text-slate-900 dark:text-neutral-100">Lo que ve {nombre}</b>
+          <p className="text-[0.6875rem] text-slate-500 dark:text-neutral-400">Su pestaña «Lo mío», tal cual</p>
+        </div>
+      </div>
+      <MiPortal ver={ver} />
+    </div>
+  </div>,
+  document.body,
+);
+
 /** La ficha de un embajador: su enlace, sus salones, cómo se le paga */
 const Ficha: React.FC<{
   id: string; equipos: EquipoComercial[]; onCambio: () => void; onContrato: (e: { id: string; nombre: string }) => void; onAbrirNegocio?: (id: string) => void;
 }> = ({ id, equipos, onCambio, onContrato, onAbrirNegocio }) => {
   const { showToast } = useApp();
   const { confirmar, modalConfirmar } = useConfirmar();
-  const { puede } = usePuedeEquipo();
+  const { puede, esSuperAdmin } = usePuedeEquipo();
   const [f, setF] = useState<FichaEmbajador | null>(null);
   const [editar, setEditar] = useState(false);
+  const [verPortal, setVerPortal] = useState(false);
   const [error, setError] = useState('');
   const cargar = useCallback(() => { api.get<FichaEmbajador>(`/plataforma/comercial/embajadores/${id}`).then(setF).catch((e) => setError((e as Error).message)); }, [id]);
   useEffect(cargar, [cargar]);
@@ -166,6 +248,8 @@ const Ficha: React.FC<{
           <p className="text-[0.8125rem]">{[f.telefono, f.correo].filter(Boolean).join(' · ') || <span className="text-slate-500 dark:text-neutral-400">Sin anotar</span>}</p></div>
       </div>
       {f.notas && <p className="text-[0.75rem] text-slate-500 dark:text-neutral-400 italic">«{f.notas}»</p>}
+      {esSuperAdmin && <EntradaEmbajador f={f} onCambio={cargar} onVerPortal={() => setVerPortal(true)} />}
+      {verPortal && <VerPortal ver={{ embajador: f.id }} nombre={f.nombre} onCerrar={() => setVerPortal(false)} />}
       <div className="flex flex-wrap gap-1.5">
         <button type="button" onClick={() => onContrato({ id: f.id, nombre: f.nombre })} className={BOTON}><FileText className="w-3.5 h-3.5" /> Contrato</button>
         {puede('comercial.embajadores') && <button type="button" onClick={() => setEditar(true)} className={BOTON}><Pencil className="w-3.5 h-3.5" /> Corregir</button>}
@@ -188,6 +272,7 @@ const TarjetaEquipo: React.FC<{
   const { showToast } = useApp();
   const { confirmar, modalConfirmar } = useConfirmar();
   const [editar, setEditar] = useState<{ nombre: string; responsableId: string } | null>(null);
+  const [verPortal, setVerPortal] = useState(false);
   const guardar = async (cambio: Record<string, unknown>) => {
     try { await api.patch(`/plataforma/comercial/equipos/${e.id}`, cambio); setEditar(null); onCambio(); }
     catch (err) { showToast('No se pudo guardar', (err as Error).message, 'warning'); }
@@ -227,12 +312,14 @@ const TarjetaEquipo: React.FC<{
           <div className="flex flex-wrap gap-1.5">
             <button type="button" onClick={onVerEmbajadores} className={BOTON}><Megaphone className="w-3.5 h-3.5" /> Embajadores</button>
             {!e.esLalan && <button type="button" onClick={onContrato} className={BOTON}><FileText className="w-3.5 h-3.5" /> Contrato</button>}
+            {esSuperAdmin && !e.esLalan && <button type="button" onClick={() => setVerPortal(true)} className={BOTON}><Eye className="w-3.5 h-3.5" /> Su portal</button>}
             {esSuperAdmin && <button type="button" onClick={() => setEditar({ nombre: e.nombre, responsableId: e.responsableId ?? '' })} className={BOTON}><Pencil className="w-3.5 h-3.5" /> Corregir</button>}
             {esSuperAdmin && !e.esLalan && <button type="button" onClick={() => void archivar()} className={BOTON}>{e.archivado ? <ArchiveRestore className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}</button>}
           </div>
         </div>
       )}
       {!e.esLalan && <LineaContrato contrato={e.contrato} borrador={e.borrador} />}
+      {verPortal && <VerPortal ver={{ equipo: e.id }} nombre={e.responsable?.name ?? e.nombre} onCerrar={() => setVerPortal(false)} />}
       {modalConfirmar}
     </div>
   );
