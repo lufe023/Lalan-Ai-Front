@@ -3,7 +3,7 @@ import { CalendarClock, CheckCircle2, ChevronDown, Copy, Loader2, Megaphone, Rec
 import { api } from '../../../services/api';
 import { useApp } from '../../../context/AppContext';
 import { dinero, nombreMedio, nombreMes } from './pagos';
-import { enlaceDe, pct } from './tipos';
+import { enlaceDe, pct, venceTexto } from './tipos';
 
 const TARJETA = 'rounded-2xl border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-slate-900 dark:text-neutral-100 p-3';
 const PILDORA = 'px-2 py-0.5 rounded-full text-[0.6875rem] font-bold';
@@ -20,13 +20,13 @@ interface SalonBase { id: string; nombre: string; plan: string | null; alDia: bo
 
 interface PortalEmbajador {
   tipo: 'embajador'; id: string; nombre: string; codigo: string; equipo: { id: string; nombre: string } | null;
-  contrato: { version: number; moneda: string; vigenteDesde: string; comision: { tipo: 'porcentaje' | 'fijo'; bp: number; montoCent: number; meses: number | null } | null } | null;
+  contrato: { version: number; moneda: string; vigenteDesde: string; vence?: string | null; diasParaVencer?: number | null; comision: { tipo: 'porcentaje' | 'fijo'; bp: number; montoCent: number; meses: number | null } | null } | null;
   cuenta: Cuenta; meses: MesGanado[]; pagos: PagoRecibido[];
   salones: (SalonBase & { desde: string; hasta: string | null; sigue: boolean; mesesQueQuedan: number | null; pagos: { fecha: string; montoCent: number; moneda: string }[] })[];
 }
 interface PortalEquipo {
   tipo: 'equipo'; id: string; nombre: string;
-  contrato: { version: number; moneda: string; vigenteDesde: string; parteLalanBp: number; soporte: { cobra: boolean; bp: number }; diferencia: { planGratis: string; promociones: string }; topeEmbajadorBp: number } | null;
+  contrato: { version: number; moneda: string; vigenteDesde: string; vence?: string | null; diasParaVencer?: number | null; parteLalanBp: number; soporte: { cobra: boolean; bp: number }; diferencia: { planGratis: string; promociones: string }; topeEmbajadorBp: number } | null;
   cuenta: Cuenta; meses: MesGanado[]; pagos: PagoRecibido[];
   salones: (SalonBase & { comoSoporte: boolean; embajador: { id: string; nombre: string } | null })[];
   embajadores: { id: string; nombre: string; codigo: string; salones: number; cuenta: Cuenta }[];
@@ -179,8 +179,15 @@ const UnPortal: React.FC<{ p: Portal; reglas: ReglasPago; varios: boolean }> = (
           <span className={`${PILDORA} bg-slate-100 text-slate-600 dark:bg-neutral-800 dark:text-neutral-300`}>{p.tipo === 'embajador' ? `Embajador${p.equipo ? ` · ${p.equipo.nombre}` : ''}` : 'Tu equipo'}</span>
         </div>
         {texto
-          ? <p className="text-[0.8125rem] text-slate-700 dark:text-neutral-200">{texto} <span className={SUAVE}>Contrato v{p.contrato!.version}, desde {dia(p.contrato!.vigenteDesde)}.</span></p>
+          ? <p className="text-[0.8125rem] text-slate-700 dark:text-neutral-200">{texto} <span className={SUAVE}>Contrato v{p.contrato!.version}, desde {dia(p.contrato!.vigenteDesde)}{p.contrato!.vence ? `, vence el ${dia(p.contrato!.vence)}` : ''}.</span></p>
           : <p className="text-[0.8125rem] text-amber-700 dark:text-amber-300">Tu contrato todavía no está firmado. Hasta que el super admin lo firme no se cuenta comisión.</p>}
+        {p.contrato?.diasParaVencer !== null && p.contrato?.diasParaVencer !== undefined && p.contrato.diasParaVencer <= 30 && (
+          <p className={`text-[0.8125rem] font-semibold ${p.contrato.diasParaVencer <= 0 ? 'text-rose-600' : 'text-amber-700 dark:text-amber-300'}`} role="status">
+            {p.contrato.diasParaVencer <= 0
+              ? 'Tu contrato venció. Desde ese día no se cuenta comisión hasta que firmes la renovación con Lalan.'
+              : `Tu contrato ${venceTexto(p.contrato.diasParaVencer)}. Habla con Lalan para renovarlo y seguir cobrando.`}
+          </p>
+        )}
         {p.tipo === 'embajador' && (
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
             <span className="text-[0.75rem] font-semibold text-slate-600 dark:text-neutral-300">Tu enlace:</span>

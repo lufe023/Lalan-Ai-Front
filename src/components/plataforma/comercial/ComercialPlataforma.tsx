@@ -13,7 +13,7 @@ import { MiPortal } from './MiPortal';
 import { ClaveParaCompartir } from '../ClaveParaCompartir';
 import { BotonAtras } from '../../ui/BotonAtras';
 import {
-  dia, Embajador, enlaceDe, EquipoComercial, FichaEmbajador, nombreTipo, ORIGEN, resumenContrato, TIPOS_EMBAJADOR, TipoEmbajador,
+  dia, Embajador, enlaceDe, EquipoComercial, FichaEmbajador, nombreTipo, ORIGEN, resumenContrato, TIPOS_EMBAJADOR, TipoEmbajador, venceTexto,
 } from './tipos';
 
 const TARJETA = 'rounded-2xl border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-slate-900 dark:text-neutral-100 p-3';
@@ -29,6 +29,11 @@ interface Persona { id: string; name: string; email: string; perfil: string; act
 const LineaContrato: React.FC<{ contrato: EquipoComercial['contrato']; borrador: boolean }> = ({ contrato, borrador }) => (
   <p className="text-[0.75rem] text-slate-500 dark:text-neutral-400">
     {contrato ? <>Contrato v{contrato.version}: {resumenContrato(contrato)}</> : <span className="text-amber-700 dark:text-amber-300">Sin contrato firmado</span>}
+    {contrato && contrato.diasParaVencer !== null && contrato.diasParaVencer !== undefined && contrato.diasParaVencer <= 30 && (
+      <span className={`${PILDORA} ml-1.5 ${contrato.diasParaVencer <= 0 ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'}`}>
+        {contrato.diasParaVencer <= 0 ? `${venceTexto(contrato.diasParaVencer)}: no cobra` : venceTexto(contrato.diasParaVencer)}
+      </span>
+    )}
     {borrador && <span className={`${PILDORA} ml-1.5 bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300`}>borrador por firmar</span>}
   </p>
 );
