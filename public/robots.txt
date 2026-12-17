@@ -4,4 +4,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://lalan.gomezsantana.com/sitemap.xml
+Sitemap: https://lalanai.com/sitemap.xml
