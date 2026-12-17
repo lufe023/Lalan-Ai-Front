@@ -52,7 +52,8 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) { abrir(false); boton.focus(); } });
 
     ponerColor(leer(CLAVE_COLOR));
-    ponerModo(leer(CLAVE_MODO));
+    // Sin elección guardada, la landing abre en claro (Luis, 2026-12-17).
+    ponerModo(leer(CLAVE_MODO) || 'light');
   })();
 
 
