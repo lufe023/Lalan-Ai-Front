@@ -29,10 +29,11 @@ import { BaseProductos } from '../components/plataforma/BaseProductos';
 import { MercadoPlataforma } from '../components/plataforma/MercadoPlataforma';
 import { RolesPlataforma } from '../components/plataforma/RolesPlataforma';
 import { ProveedoresPlataforma } from '../components/plataforma/ProveedoresPlataforma';
+import { ProspectosPlataforma } from '../components/plataforma/prospectos/ProspectosPlataforma';
 import type { Dispositivo, ResumenLanding } from '../types/plataforma';
 import { useAuth } from '../context/AuthContext';
 
-type Pestana = 'negocios' | 'planes' | 'visitas' | 'calor' | 'piloto' | 'soporte' | 'pagos' | 'roles' | 'salud' | 'portadas' | 'guias' | 'vitrina' | 'lalan' | 'productos' | 'mercado' | 'proveedores' | 'comercial' | 'mio';
+type Pestana = 'negocios' | 'planes' | 'visitas' | 'calor' | 'piloto' | 'soporte' | 'pagos' | 'roles' | 'salud' | 'portadas' | 'guias' | 'vitrina' | 'lalan' | 'productos' | 'mercado' | 'proveedores' | 'comercial' | 'mio' | 'prospectos';
 const PESTANAS: { id: Pestana; label: string }[] = [
   // Solo el equipo (socio, embajador): su portal
   { id: 'mio', label: 'Lo mío' },
@@ -43,6 +44,7 @@ const PESTANAS: { id: Pestana; label: string }[] = [
   { id: 'calor', label: 'Mapa de calor' },
   { id: 'piloto', label: 'Piloto' },
   { id: 'soporte', label: 'Equipo' },
+  { id: 'prospectos', label: 'Prospectos' },
   { id: 'comercial', label: 'Comercial' },
   { id: 'pagos', label: 'Soporte y pagos' },
   { id: 'roles', label: 'Roles' },
@@ -219,6 +221,7 @@ export const PlataformaScreen: React.FC = () => {
   useEffect(() => { if (pestanas.length && !pestanas.some((p) => p.id === pestana)) setPestana(pestanas[0].id); }, [pestanas, pestana]);
   const [vistaLalan, setVistaLalan] = useState<'uso' | 'sabe' | 'ajustes' | 'landing'>('uso');
   const [abrirNegocio, setAbrirNegocio] = useState<string | null>(null);
+  const [abrirProspecto, setAbrirProspecto] = useState<string | null>(null);
   const [prellenado, setPrellenado] = useState<PrellenadoNegocio | null>(null);
   const [rango, setRango] = useState<Rango>('30');
   const [datos, setDatos] = useState<ResumenLanding | null>(null);
@@ -243,6 +246,13 @@ export const PlataformaScreen: React.FC = () => {
         setVistaLalan('sabe');
         return;
       }
+      // «Borrador para…», «… te contestó», «Hoy toca…»: abre ese prospecto
+      if (aviso?.startsWith('prospecto:')) {
+        try { sessionStorage.removeItem('lalan.abrirAviso'); } catch { /* nada */ }
+        setPestana('prospectos');
+        setAbrirProspecto(aviso.slice('prospecto:'.length));
+        return;
+      }
       if (!aviso?.startsWith('negocio:')) return;
       try { sessionStorage.removeItem('lalan.abrirAviso'); } catch { /* nada */ }
       setPestana('negocios');
@@ -253,6 +263,7 @@ export const PlataformaScreen: React.FC = () => {
     return () => window.removeEventListener('lalan:abrir-aviso', abrirDelAviso);
   }, []);
 
+  const limpiarProspecto = useCallback(() => setAbrirProspecto(null), []);
   const desde = useMemo(() => new Date(Date.now() - Number(rango) * 24 * 60 * 60 * 1000).toISOString(), [rango]);
 
   const cargar = useCallback(async () => {
@@ -424,6 +435,7 @@ export const PlataformaScreen: React.FC = () => {
         {esSoporte && !pestanas.length && <p className="text-sm text-slate-500">Todavía no tienes nada encendido en Plataforma. Pídeselo al super admin de Lalan.</p>}
         {pestana === 'negocios' && pestanas.some((p) => p.id === 'negocios') && <NegociosPlataforma prellenado={prellenado} onPrellenadoUsado={() => setPrellenado(null)} abrirId={abrirNegocio} />}
         {pestana === 'planes' && <PlanesPlataforma />}
+        {pestana === 'prospectos' && <ProspectosPlataforma abrirId={abrirProspecto} onAbierto={limpiarProspecto} />}
         {pestana === 'soporte' && <EquipoSoporte onAbrirNegocio={(id) => { setAbrirNegocio(id); setPestana('negocios'); }} />}
         {pestana === 'mio' && <MiPortal />}
         {pestana === 'comercial' && <ComercialPlataforma onAbrirNegocio={(id) => { setAbrirNegocio(id); setPestana('negocios'); }} />}
