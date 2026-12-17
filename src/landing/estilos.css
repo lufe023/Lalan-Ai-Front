@@ -643,6 +643,24 @@
   .delicado ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
   .delicado li { font-size: .86rem; font-weight: 600; color: var(--tinta-2); background: var(--papel); border: 1px solid var(--linea); border-radius: 999px; padding: 7px 14px; }
 
+  /* Pruébala tú: el WhatsApp del salón de ejemplo, para escribirle como clienta */
+  .pruebala { margin-top: 40px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px 48px; align-items: center; padding: 32px 36px; background: var(--papel); border: 1px solid var(--linea); border-radius: 24px; box-shadow: var(--sombra); scroll-margin-top: 90px; }
+  .pruebala-texto { display: grid; gap: 12px; }
+  .pruebala-texto h3 { font-family: var(--serif); font-size: clamp(1.35rem, 2.2vw, 1.7rem); font-weight: 600; line-height: 1.15; }
+  .pruebala-texto p { color: var(--tinta-2); }
+  .pruebala-texto .pruebala-nota { font-size: .84rem; color: var(--tinta-3); }
+  .pruebala-accion { display: grid; gap: 10px; justify-items: start; }
+  .pruebala-boton { display: inline-flex; align-items: center; gap: 10px; }
+  .pruebala-numero { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--tinta-2); font-size: .92rem; margin-left: 4px; }
+  .pruebala-ideas-titulo { font-size: .8rem; color: var(--tinta-3); margin-top: 6px; }
+  .pruebala-ideas { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pruebala-ideas a { font-size: .86rem; font-weight: 600; color: var(--tinta-2); text-decoration: none; background: var(--fondo); border: 1px solid var(--linea); border-radius: 999px; padding: 8px 14px; transition: border-color .15s, color .15s; }
+  .pruebala-ideas a:hover { border-color: var(--boton); color: var(--tinta); }
+  @media (max-width: 900px) {
+    .pruebala { grid-template-columns: 1fr; padding: 24px 20px; }
+    .pruebala-boton { width: 100%; justify-content: center; }
+  }
+
   /* La app por dentro: una idea por fila, foto y texto alternados */
   .fila-producto { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; align-items: center; }
   .fila-producto + .fila-producto { margin-top: 96px; }
