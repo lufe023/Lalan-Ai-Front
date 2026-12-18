@@ -176,7 +176,7 @@ export const BuscadorOpciones: React.FC = () => {
       })),
     ];
     if (rol === 'super_admin' || rol === 'support') {
-      lista.push({ id: 'plataforma', titulo: rol === 'support' ? 'Clientes' : 'Plataforma', donde: 'Menú', palabras: 'salones negocios planes landing', icono: Globe2, color: 'bg-slate-700', ir: pantalla('plataforma') });
+      lista.push({ id: 'plataforma', titulo: 'Plataforma', donde: 'Menú', palabras: 'salones negocios planes landing', icono: Globe2, color: 'bg-slate-700', ir: pantalla('plataforma') });
     }
     if (puedeHablarConLalan(rol)) {
       lista.push({ id: 'numeros-confianza', titulo: 'Números de confianza', donde: 'Lalan en los chats', palabras: 'whatsapp lalan jefa duena encargada encargado sedes numero telefono confianza asistente hablar escribir', icono: ShieldCheck, color: 'bg-emerald-500', ir: () => { pedirVer(VER_NUMEROS_CONFIANZA); navigateTo('bots'); } });

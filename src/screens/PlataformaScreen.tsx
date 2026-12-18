@@ -57,6 +57,33 @@ const PESTANAS: { id: Pestana; label: string }[] = [
   { id: 'proveedores', label: 'Proveedores' },
 ];
 
+/**
+ * Qué permiso del equipo abre cada pestaña. Las que no están (Equipo, Soporte
+ * y pagos) son solo del super admin. Planes se ve con «Ver los salones», sin
+ * cambiar precios.
+ */
+const PERMISO_DE_PESTANA: Partial<Record<Pestana, string>> = {
+  mio: 'comercial.mio',
+  negocios: 'negocios.ver',
+  planes: 'negocios.ver',
+  comercial: 'comercial.ver',
+  lalan: 'lalan.ensenar',
+  salud: 'plataforma.salud',
+  visitas: 'plataforma.visitas',
+  calor: 'plataforma.visitas',
+  piloto: 'plataforma.visitas',
+  prospectos: 'plataforma.prospectos',
+  portadas: 'plataforma.contenido',
+  guias: 'plataforma.contenido',
+  vitrina: 'plataforma.contenido',
+  productos: 'plataforma.productos',
+  mercado: 'plataforma.productos',
+  proveedores: 'plataforma.productos',
+  roles: 'plataforma.roles',
+};
+/** Los permisos de todo Lalan (el servidor también los niega con alcance «suyos») */
+const DE_TODO_LALAN = new Set(['plataforma.salud', 'plataforma.visitas', 'plataforma.prospectos', 'plataforma.contenido', 'plataforma.productos', 'plataforma.roles']);
+
 type Rango = '7' | '30' | '90';
 const RANGOS: { id: Rango; label: string }[] = [
   { id: '7', label: '7 días' },
@@ -210,9 +237,16 @@ export const PlataformaScreen: React.FC = () => {
   /** El equipo (soporte, socios) ve solo las pestañas de lo que el super admin le encendió */
   const esSoporte = currentUser?.role === 'support';
   const permisosEquipo = currentUser?.equipo?.permisos;
+  const alcanceEquipo = currentUser?.equipo?.alcance ?? 'todos';
   const pestanas = useMemo(() => (esSoporte
-    ? PESTANAS.filter((p) => (p.id === 'mio' && permisosEquipo?.['comercial.mio']) || (p.id === 'negocios' && permisosEquipo?.['negocios.ver']) || (p.id === 'lalan' && permisosEquipo?.['lalan.ensenar']) || (p.id === 'comercial' && permisosEquipo?.['comercial.ver']))
-    : PESTANAS.filter((p) => p.id !== 'mio')), [esSoporte, permisosEquipo]);
+    ? PESTANAS.filter((p) => {
+      const clave = PERMISO_DE_PESTANA[p.id];
+      if (!clave || !permisosEquipo?.[clave]) return false;
+      // Lo de todo Lalan muestra salones ajenos: solo para quien ve todos
+      return alcanceEquipo === 'todos' || !DE_TODO_LALAN.has(clave);
+    })
+    : PESTANAS.filter((p) => p.id !== 'mio')), [esSoporte, permisosEquipo, alcanceEquipo]);
+  const veVisitas = pestanas.some((p) => p.id === 'visitas');
   const esEmbajador = esSoporte && currentUser?.equipo?.perfil === 'embajador';
   const [pestana, setPestana] = useState<Pestana>(esSoporte && permisosEquipo?.['comercial.mio'] && !permisosEquipo?.['negocios.ver'] ? 'mio' : 'negocios');
   const puedeLalanRef = useRef(true);
@@ -273,7 +307,7 @@ export const PlataformaScreen: React.FC = () => {
     finally { setCargando(false); }
   }, [desde]);
 
-  useEffect(() => { if (!esSoporte) void cargar(); }, [cargar, esSoporte]);
+  useEffect(() => { if (!esSoporte || veVisitas) void cargar(); }, [cargar, esSoporte, veVisitas]);
 
   const totalDisp = datos ? datos.dispositivos.reduce((s, d) => s + d.visitas, 0) : 0;
   const urlCalor = `/?calor=${dispositivoCalor}&desde=${encodeURIComponent(desde)}`;
@@ -285,7 +319,7 @@ export const PlataformaScreen: React.FC = () => {
         title={esEmbajador ? 'Lo mío' : 'Plataforma'}
         subtitle={esEmbajador ? 'Tus salones, lo que ganas y lo que ya cobraste' : esSoporte ? 'Equipo de Lalan · lo que el super admin te encendió' : 'Clientes, planes, la landing y el piloto · solo super admin'}
         rightAction={
-          <button onClick={() => { setVuelta((v) => v + 1); void cargar(); }} className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-neutral-800 ios-touch" title="Actualizar">
+          <button onClick={() => { setVuelta((v) => v + 1); if (!esSoporte || veVisitas) void cargar(); }} className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-neutral-800 ios-touch" title="Actualizar">
             <RefreshCw className={`w-4 h-4 ${cargando ? 'animate-spin' : ''}`} />
           </button>
         }
@@ -462,7 +496,8 @@ export const PlataformaScreen: React.FC = () => {
           <div className="space-y-10">
             <PilotoAplicaciones onCrearSalon={(p) => { setPrellenado(p); setPestana('negocios'); }} />
             <OtrosNegocios />
-            <ReportesExcel />
+            {/* La clave de los reportes abre los datos de todos los salones: solo el super admin */}
+            {!esSoporte && <ReportesExcel />}
           </div>
         )}
 

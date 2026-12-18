@@ -550,14 +550,15 @@ const Detalle: React.FC<{ id: string; planes: PlanLalan[]; catalogo: CatalogoMod
         </div>
       </div>
 
-      {esSuperAdmin && (
+      {(esSuperAdmin || (d.esEjemplo && puede('plataforma.ejemplo'))) && (
         <div className={`p-3 rounded-xl border space-y-3 ${d.esEjemplo ? 'border-[var(--primary)]/40 bg-[var(--primary)]/5' : 'border-slate-200 dark:border-neutral-700'}`}>
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="text-[0.8125rem] font-bold flex items-center gap-1.5"><Sparkles className="w-4 h-4 text-[var(--primary)]" /> Salón de ejemplo</div>
               <p className="text-[0.75rem] text-slate-500">Para presentar Lalan: se puede rellenar con datos de ejemplo y queda fuera de las estadísticas. Nunca lo marques en un salón de verdad.</p>
             </div>
-            <IOSToggle checked={!!d.esEjemplo} onChange={(v) => void guardar({ esEjemplo: v })} ariaLabel="Salón de ejemplo" />
+            {/* Marcar o desmarcar un salón como de ejemplo es del super admin: el rellenado nunca debe caer en uno de verdad */}
+            {esSuperAdmin && <IOSToggle checked={!!d.esEjemplo} onChange={(v) => void guardar({ esEjemplo: v })} ariaLabel="Salón de ejemplo" />}
           </div>
           {d.esEjemplo && <MediosDelEjemplo negocioId={d.id} />}
         </div>
@@ -765,10 +766,10 @@ export const NegociosPlataforma: React.FC<{ prellenado: PrellenadoNegocio | null
           <p className="text-[0.8125rem] text-slate-500 dark:text-neutral-400">
             <b className="text-slate-900 dark:text-white">{(datos.conteos.todos ?? datos.total).toLocaleString('es-DO')}</b> {datos.conteos.todos === 1 ? 'cliente' : 'clientes'}{datos.conteos.activos !== undefined && <> · {datos.conteos.activos.toLocaleString('es-DO')} activos</>}{!esSuperAdmin && alcance === 'suyos' && <> · solo los que atiendes</>}
           </p>
-          {(esSuperAdmin || puede('negocios.crear')) && (
+          {(esSuperAdmin || puede('negocios.crear') || puede('plataforma.ejemplo')) && (
             <div className="flex flex-wrap justify-end gap-2">
-              {esSuperAdmin && <button type="button" onClick={() => setPanel({ tipo: 'ejemplo' })} title="Preparar salón de ejemplo" className="h-9 px-3 rounded-xl border border-[var(--primary)]/50 text-[var(--primary)] text-[0.8125rem] font-bold flex items-center gap-1 cursor-pointer hover:bg-[var(--primary)]/5"><Sparkles className="w-4 h-4" /><span className={conPanel ? 'xl:hidden' : ''}>Salón de ejemplo</span></button>}
-              <button type="button" onClick={() => setPanel({ tipo: 'nuevo' })} className="h-9 px-3 rounded-xl bg-[var(--primary)] text-white text-[0.8125rem] font-bold flex items-center gap-1 cursor-pointer"><Plus className="w-4 h-4" /> Nuevo cliente</button>
+              {puede('plataforma.ejemplo') && <button type="button" onClick={() => setPanel({ tipo: 'ejemplo' })} title="Preparar salón de ejemplo" className="h-9 px-3 rounded-xl border border-[var(--primary)]/50 text-[var(--primary)] text-[0.8125rem] font-bold flex items-center gap-1 cursor-pointer hover:bg-[var(--primary)]/5"><Sparkles className="w-4 h-4" /><span className={conPanel ? 'xl:hidden' : ''}>Salón de ejemplo</span></button>}
+              {puede('negocios.crear') && <button type="button" onClick={() => setPanel({ tipo: 'nuevo' })} className="h-9 px-3 rounded-xl bg-[var(--primary)] text-white text-[0.8125rem] font-bold flex items-center gap-1 cursor-pointer"><Plus className="w-4 h-4" /> Nuevo cliente</button>}
             </div>
           )}
         </div>
