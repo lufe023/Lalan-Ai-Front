@@ -129,7 +129,7 @@ export const IOSTabBar: React.FC = () => {
     { id: 'price-lists', label: 'Precios', icon: Tag },
     // Solo el dueño de la plataforma: la landing y el libro del piloto
     ...(currentUser?.role === 'super_admin' || currentUser?.role === 'support'
-      ? [{ id: 'plataforma' as ScreenName, label: currentUser?.role === 'support' ? (currentUser.equipo?.perfil === 'embajador' ? 'Lo mío' : 'Clientes') : 'Plataforma', icon: Globe2, badge: aplicacionesNuevas > 0 ? aplicacionesNuevas : undefined }]
+      ? [{ id: 'plataforma' as ScreenName, label: currentUser?.role === 'support' && currentUser.equipo?.perfil === 'embajador' ? 'Lo mío' : 'Plataforma', icon: Globe2, badge: aplicacionesNuevas > 0 ? aplicacionesNuevas : undefined }]
       : []),
   ];
   // Fuera lo que el plan no trae y lo que la dueña le apagó a la asistente

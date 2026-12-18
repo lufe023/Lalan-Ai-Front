@@ -12,7 +12,7 @@ interface Miembro {
   id: string; name: string; email: string; active: boolean; createdAt: string;
   perfil: Perfil; permisos: Record<string, boolean>; alcance: Alcance; salones: string[];
 }
-interface PermisoInfo { clave: string; grupo: string; nombre: string; explicacion: string }
+interface PermisoInfo { clave: string; grupo: string; nombre: string; explicacion: string; todoLalan?: boolean }
 interface PerfilInfo { id: Perfil; nombre: string; explicacion: string; alcance: Alcance; permisos: Record<string, boolean> }
 interface Catalogo { permisos: PermisoInfo[]; perfiles: PerfilInfo[] }
 interface Hecho { id: string; cuando: string; que: string; negocio: { id: string; nombre: string | null } | null; motivo: string | null }
@@ -260,7 +260,8 @@ export const EquipoSoporte: React.FC<{ onAbrirNegocio?: (id: string) => void }> 
                           {permisos.map((p) => (
                             <label key={p.clave} className="flex items-start gap-3 cursor-pointer py-1">
                               <IOSToggle checked={!!m.permisos[p.clave]} onChange={(v) => void cambiar(m, { permisos: { [p.clave]: v } })} ariaLabel={p.nombre} />
-                              <span className="min-w-0"><b className="text-[0.8125rem]">{p.nombre}</b><span className="block text-[0.75rem] text-slate-500 leading-snug">{p.explicacion}</span></span>
+                              <span className="min-w-0"><b className="text-[0.8125rem]">{p.nombre}</b><span className="block text-[0.75rem] text-slate-500 leading-snug">{p.explicacion}</span>
+                                {p.todoLalan && m.alcance === 'suyos' && !!m.permisos[p.clave] && <span className="block text-[0.75rem] text-amber-600 dark:text-amber-400 leading-snug">Es de todo Lalan: solo le sirve si atiende todos los salones.</span>}</span>
                             </label>
                           ))}
                         </div>

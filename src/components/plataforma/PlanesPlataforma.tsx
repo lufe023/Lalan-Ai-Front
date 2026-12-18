@@ -6,6 +6,7 @@ import { CostoRealIa } from './CostoRealIa';
 import { IOSToggle } from '../ui/IOSToggle';
 import { PaginaYOfertas } from './OfertasPlanes';
 import { EjemplosPlanes } from './EjemplosPlanes';
+import { useAuth } from '../../context/AuthContext';
 
 const GRUPOS: { id: string; nombre: string }[] = [
   { id: 'atencion', nombre: 'Atención' }, { id: 'salon', nombre: 'El salón' }, { id: 'dinero', nombre: 'Dinero' }, { id: 'experiencia', nombre: 'Experiencia' },
@@ -80,7 +81,7 @@ function sinDependientes(catalogo: CatalogoModulos, lista: ClaveModulo[], quitar
   return lista.filter((m) => !fuera.has(m));
 }
 
-const EditorPlan: React.FC<{ plan: Borrador; catalogo: CatalogoModulos; negocios?: number; onGuardado: () => void }> = ({ plan, catalogo, negocios, onGuardado }) => {
+const EditorPlan: React.FC<{ plan: Borrador; catalogo: CatalogoModulos; negocios?: number; onGuardado: () => void; soloVer?: boolean }> = ({ plan, catalogo, negocios, onGuardado, soloVer }) => {
   const [b, setB] = useState<Borrador>(plan);
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState('');
@@ -107,7 +108,9 @@ const EditorPlan: React.FC<{ plan: Borrador; catalogo: CatalogoModulos; negocios
   };
 
   return (
-    <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-slate-200/80 dark:border-neutral-800 space-y-4 text-slate-900 dark:text-neutral-100 dark:[color-scheme:dark]">
+    /* El equipo lo ve tal cual, sin poder cambiarlo: los precios y lo que trae cada plan son del super admin */
+    <fieldset disabled={soloVer} className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-slate-200/80 dark:border-neutral-800 space-y-4 text-slate-900 dark:text-neutral-100 dark:[color-scheme:dark] min-w-0">
+      {soloVer && <p className="text-[0.75rem] text-slate-500">Solo para ver: los planes y sus precios los cambia el super admin.</p>}
       <div className="grid sm:grid-cols-[1fr_140px_90px] gap-2">
         <input value={b.nombre} onChange={(e) => setB({ ...b, nombre: e.target.value })} placeholder="Nombre (ej.: Plan Salón)" className="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-[0.9375rem] font-bold" />
         <input type="number" min={0} value={b.precioMensual} onChange={(e) => setB({ ...b, precioMensual: Number(e.target.value) })} aria-label="Precio al mes" className="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-[0.875rem] tabular-nums" />
@@ -197,10 +200,10 @@ const EditorPlan: React.FC<{ plan: Borrador; catalogo: CatalogoModulos; negocios
         <Paquetes lista={b.paquetes ?? []} onChange={(l) => setB((x) => ({ ...x, paquetes: l }))} />
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => void guardar()} disabled={guardando || b.nombre.trim().length < 2}
+        {!soloVer && <button type="button" onClick={() => void guardar()} disabled={guardando || b.nombre.trim().length < 2}
           className="px-4 py-2.5 rounded-xl bg-[var(--primary)] text-white text-[0.8125rem] font-bold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer">
           {guardando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} {b.id ? 'Guardar cambios' : 'Crear plan'}
-        </button>
+        </button>}
         <label className="flex items-center gap-1.5 text-[0.8125rem] text-slate-600 dark:text-neutral-300">
           <input type="checkbox" checked={b.activo} onChange={(e) => setB({ ...b, activo: e.target.checked })} className="accent-[var(--primary)]" /> Se puede asignar a clientes nuevos
         </label>
@@ -214,12 +217,15 @@ const EditorPlan: React.FC<{ plan: Borrador; catalogo: CatalogoModulos; negocios
         {negocios !== undefined && <span className="text-[0.75rem] text-slate-400">{negocios} {negocios === 1 ? 'cliente tiene' : 'clientes tienen'} este plan</span>}
         {aviso && <span className="text-[0.75rem] font-semibold text-[var(--primary)]">{aviso}</span>}
       </div>
-    </div>
+    </fieldset>
   );
 };
 
 /** Qué incluye cada plan: se edita aquí y aplica al momento a todos sus clientes */
 export const PlanesPlataforma: React.FC = () => {
+  const { currentUser } = useAuth();
+  /** El equipo (socio, soporte) mira los planes; cambiarlos es del super admin */
+  const soloVer = currentUser?.role !== 'super_admin';
   const [planes, setPlanes] = useState<PlanLalan[] | null>(null);
   const [catalogo, setCatalogo] = useState<CatalogoModulos | null>(null);
   const [elegido, setElegido] = useState<string | 'nuevo' | null>(null);
@@ -239,9 +245,9 @@ export const PlanesPlataforma: React.FC = () => {
 
   return (
     <div className="space-y-3 text-slate-900 dark:text-neutral-100 dark:[color-scheme:dark]">
-      <CostoRealIa planes={planes} />
-      <PaginaYOfertas planes={planes} onGuardado={() => void cargar()} />
-      <EjemplosPlanes planes={planes} />
+      {!soloVer && <CostoRealIa planes={planes} />}
+      {!soloVer && <PaginaYOfertas planes={planes} onGuardado={() => void cargar()} />}
+      {!soloVer && <EjemplosPlanes planes={planes} />}
       <div className="flex flex-wrap gap-2">
         {planes.map((p) => (
           <button key={p.id} type="button" onClick={() => setElegido(p.id)}
@@ -250,13 +256,13 @@ export const PlanesPlataforma: React.FC = () => {
             <span className={`text-[0.6875rem] ${elegido === p.id ? 'text-white/80' : 'text-slate-500'}`}>{p.precioMensual.toLocaleString('es-DO')} {p.moneda === 'DOP' ? 'pesos' : 'US$'} · {p.modulos.length} módulos · {p.negocios} clientes</span>
           </button>
         ))}
-        <button type="button" onClick={() => setElegido('nuevo')} className={`px-3.5 py-2 rounded-xl border border-dashed text-[0.8125rem] font-semibold flex items-center gap-1 cursor-pointer ${elegido === 'nuevo' ? 'border-[var(--primary)] text-[var(--primary)]' : 'border-slate-300 text-slate-500'}`}>
+        {!soloVer && <button type="button" onClick={() => setElegido('nuevo')} className={`px-3.5 py-2 rounded-xl border border-dashed text-[0.8125rem] font-semibold flex items-center gap-1 cursor-pointer ${elegido === 'nuevo' ? 'border-[var(--primary)] text-[var(--primary)]' : 'border-slate-300 text-slate-500'}`}>
           <Plus className="w-3.5 h-3.5" /> Nuevo plan
-        </button>
+        </button>}
       </div>
       {elegido === 'nuevo'
         ? <EditorPlan plan={nuevo()} catalogo={catalogo} onGuardado={() => { setElegido(null); void cargar(); }} />
-        : plan && <EditorPlan key={plan.id} plan={plan} catalogo={catalogo} negocios={plan.negocios} onGuardado={() => void cargar()} />}
+        : plan && <EditorPlan key={plan.id} plan={plan} catalogo={catalogo} negocios={plan.negocios} onGuardado={() => void cargar()} soloVer={soloVer} />}
     </div>
   );
 };

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Bot, CalendarClock, FileSpreadsheet, Instagram, Loader2, MessageCircle, PenLine, Plus, Search, Settings2, Target } from 'lucide-react';
 import { api } from '../../../services/api';
 import { useApp } from '../../../context/AppContext';
+import { usePuedeEquipo } from '../../../hooks/usePuedeEquipo';
 import { IOSSegmentedControl } from '../../ui/IOSSegmentedControl';
 import { FichaProspecto } from './FichaProspecto';
 import { VendedoraAjustes } from './VendedoraAjustes';
@@ -25,6 +26,7 @@ const VISTAS: { id: Vista; label: string }[] = [
  */
 export const ProspectosPlataforma: React.FC<{ abrirId?: string | null; onAbierto?: () => void }> = ({ abrirId, onAbierto }) => {
   const { showToast } = useApp();
+  const { esSuperAdmin } = usePuedeEquipo();
   const [vista, setVista] = useState<Vista>('hoy');
   const [etapa, setEtapa] = useState<Etapa | null>(null);
   const [operador, setOperador] = useState('');
@@ -88,7 +90,8 @@ export const ProspectosPlataforma: React.FC<{ abrirId?: string | null; onAbierto
           <button type="button" onClick={() => archivo.current?.click()} disabled={importando} className="text-xs font-bold flex items-center gap-1 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-neutral-800 cursor-pointer disabled:opacity-50">
             {importando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileSpreadsheet className="w-3.5 h-3.5" />} Importar Excel
           </button>
-          <button type="button" onClick={() => setAjustes(true)} className="text-xs font-bold flex items-center gap-1 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-neutral-800 cursor-pointer"><Settings2 className="w-3.5 h-3.5" /> La vendedora</button>
+          {/* Cómo trabaja la vendedora (modelo, guía, si escribe sola) es del super admin */}
+          {esSuperAdmin && <button type="button" onClick={() => setAjustes(true)} className="text-xs font-bold flex items-center gap-1 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-neutral-800 cursor-pointer"><Settings2 className="w-3.5 h-3.5" /> La vendedora</button>}
           <input ref={archivo} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importar(f); }} />
         </div>
       </header>
