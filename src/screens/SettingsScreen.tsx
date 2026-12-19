@@ -401,6 +401,14 @@ export const SettingsScreen: React.FC = () => {
           className="space-y-4"
         >
         {!seccion && <MenuAjustes rol={currentUser?.role} onAbrir={abrirSeccion} />}
+        {/* El equipo de Lalan fuera de un salón: los ajustes y Lalan de un salón se ven entrando a él */}
+        {!seccion && currentUser?.role === 'support' && !currentUser.soporte && currentUser.equipo?.perfil !== 'embajador' && (
+          <div className="p-4 rounded-2xl bg-[var(--primary)]/5 border border-[var(--primary)]/30 space-y-2">
+            <p className="text-[0.875rem] font-bold text-slate-900 dark:text-white">Los ajustes y Lalan de un salón se ven entrando a ese salón</p>
+            <p className="text-[0.8125rem] text-slate-600 dark:text-neutral-300">En Plataforma → Clientes abre el salón y toca «Entrar» con «Necesito cambiar algo». Adentro tienes todo lo de la dueña: Ajustes, Lalan, canales y equipo.</p>
+            <button type="button" onClick={() => navigateTo('plataforma')} className="px-3.5 py-2 rounded-xl bg-[var(--primary)] text-white text-[0.8125rem] font-bold cursor-pointer">Ir a Clientes</button>
+          </div>
+        )}
         {seccion === 'cuenta' && (
           <>
         {/* Todo el equipo puede activar las notificaciones: la dueña decide qué le llega a cada quien */}
