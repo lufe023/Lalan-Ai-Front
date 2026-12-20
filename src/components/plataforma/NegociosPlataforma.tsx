@@ -29,7 +29,7 @@ const digitosWa = (t: string) => {
 };
 
 /** Cómo contactar a la dueña: WhatsApp y correo a un toque, para ofrecerle ayuda */
-function ContactoDuena({ nombre, telefono, correo, salon, sedes }: { nombre: string; telefono: string | null | undefined; correo: string | null | undefined; salon: string; sedes?: NegocioDetalle['sedes'] }) {
+function ContactoDuena({ nombre, telefono, correo, salon, sedes, onCorregir }: { nombre: string; telefono: string | null | undefined; correo: string | null | undefined; salon: string; sedes?: NegocioDetalle['sedes']; onCorregir?: () => void }) {
   const primer = nombre.trim().split(' ')[0];
   const hola = `Hola ${primer}, soy del equipo de Lalan. Vi que creaste la cuenta de ${salon}. ¿Te ayudo a dejarla lista (tus servicios, tu horario o conectar tu WhatsApp)?`;
   const boton = 'px-3 py-1.5 rounded-xl text-[0.75rem] font-bold flex items-center gap-1 cursor-pointer';
@@ -37,7 +37,10 @@ function ContactoDuena({ nombre, telefono, correo, salon, sedes }: { nombre: str
   const otras = (sedes ?? []).filter((s) => s.phone && digitosWa(s.phone) !== digitosWa(telefono ?? ''));
   return (
     <div className="rounded-xl bg-slate-50 dark:bg-neutral-800/50 p-3 space-y-2">
-      <p className="text-[0.75rem] font-bold text-slate-500">Contacto de la dueña · {nombre}</p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[0.75rem] font-bold text-slate-500">Contacto de la dueña · {nombre}</p>
+        {onCorregir && <button type="button" onClick={onCorregir} className="shrink-0 px-2 py-1 rounded-lg text-[0.75rem] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-neutral-700 flex items-center gap-1 cursor-pointer" title="Corregir su nombre, teléfono o correo"><Pencil className="w-3.5 h-3.5" /> Corregir</button>}
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         {telefono
           ? <a href={`https://wa.me/${digitosWa(telefono)}?text=${encodeURIComponent(hola)}`} target="_blank" rel="noopener" className={`${boton} bg-emerald-600 text-white hover:bg-emerald-700`}><MessageCircle className="w-3.5 h-3.5" /> Escribirle por WhatsApp · {telefono}</a>
@@ -50,6 +53,65 @@ function ContactoDuena({ nombre, telefono, correo, salon, sedes }: { nombre: str
         </div>
       )}
     </div>
+  );
+}
+
+/** Corregir el nombre, el teléfono o el correo de alguien del salón (mal escritos al crearlo) */
+function CorregirPersona({ negocioId, persona, telefonoVisto, esDuena, onListo, onCancelar }: {
+  negocioId: string; persona: NegocioDetalle['usuarios'][number]; telefonoVisto: string | null; esDuena: boolean;
+  onListo: (d: NegocioDetalle, aviso?: string) => void; onCancelar: () => void;
+}) {
+  // 18098572122 → 809-857-2122, para leerlo y corregirlo sin contar dígitos
+  const legible = (t: string | null) => {
+    const d = (t ?? '').replace(/\D/g, '');
+    const rd = d.length === 11 && d.startsWith('1') ? d.slice(1) : d;
+    return rd.length === 10 && /^(809|829|849)/.test(rd) ? `${rd.slice(0, 3)}-${rd.slice(3, 6)}-${rd.slice(6)}` : (t ?? '');
+  };
+  const telInicial = legible(telefonoVisto);
+  const [f, setF] = useState({ nombre: persona.name, telefono: telInicial, email: persona.email ?? '' });
+  const [error, setError] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const cambio: Record<string, string> = {};
+  if (f.nombre.trim() !== persona.name) cambio.nombre = f.nombre.trim();
+  if (f.telefono.replace(/\D/g, '') !== telInicial.replace(/\D/g, '')) cambio.telefono = f.telefono.trim();
+  if (f.email.trim() && f.email.trim().toLowerCase() !== (persona.email ?? '').toLowerCase()) cambio.email = f.email.trim();
+  const listo = f.nombre.trim().length >= 2 && Object.keys(cambio).length > 0;
+  const guardar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!listo) return;
+    setError(''); setGuardando(true);
+    try {
+      const r = await api.patch<NegocioDetalle & { aviso?: string }>(`/plataforma/negocios/${negocioId}/usuarios/${persona.id}`, cambio);
+      onListo(r, r.aviso);
+    } catch (err) { setError((err as Error).message); setGuardando(false); }
+  };
+  const etiqueta = 'block space-y-1 text-[0.75rem] font-bold text-slate-600 dark:text-neutral-300';
+  return (
+    <form onSubmit={guardar} onKeyDown={(e) => { if (e.key === 'Escape') onCancelar(); }} className="rounded-xl border border-slate-200 dark:border-neutral-700 bg-slate-50 dark:bg-neutral-800/50 p-3 space-y-2.5">
+      <p className="text-[0.75rem] font-bold text-slate-500">Corregir los datos de {persona.name}</p>
+      <div className="grid sm:grid-cols-2 gap-2.5">
+        <label className={etiqueta}>Nombre
+          <input autoFocus required minLength={2} maxLength={80} value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} className={campo} autoComplete="off" />
+        </label>
+        <label className={etiqueta}>Teléfono
+          <input type="tel" inputMode="tel" maxLength={24} value={f.telefono} onChange={(e) => setF({ ...f, telefono: e.target.value })} placeholder="809-555-1234" className={campo} autoComplete="off" />
+        </label>
+        <label className={`${etiqueta} sm:col-span-2`}>Correo
+          <input type="email" required={esDuena || !!persona.email} maxLength={120} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} className={campo} autoComplete="off" />
+        </label>
+      </div>
+      <p className="text-[0.75rem] text-slate-500 leading-snug">
+        {esDuena ? 'Con el teléfono y el correo entra a Lalan; el teléfono también es el de sus avisos. ' : 'Con el teléfono y el correo entra a Lalan. '}
+        Un correo nuevo queda sin confirmar: la app le pide el código la próxima vez que entre.
+      </p>
+      {error && <p className="text-[0.75rem] font-semibold text-rose-600">{error}</p>}
+      <div className="flex items-center gap-2">
+        <button type="submit" disabled={!listo || guardando} className="px-3 py-2 rounded-xl bg-[var(--primary)] text-white text-[0.8125rem] font-bold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer">
+          {guardando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />} Guardar
+        </button>
+        <button type="button" onClick={onCancelar} className="px-3 py-2 rounded-xl text-[0.8125rem] font-semibold text-slate-500 cursor-pointer">Cancelar</button>
+      </div>
+    </form>
   );
 }
 
@@ -309,6 +371,9 @@ const Detalle: React.FC<{ id: string; planes: PlanLalan[]; catalogo: CatalogoMod
   const [error, setError] = useState('');
   /* Al guardar un canal a mano se vuelve a revisar su salud con Meta */
   const [versionCanales, setVersionCanales] = useState(0);
+  /** A quién del salón se le están corrigiendo los datos aquí mismo */
+  const [corrigiendo, setCorrigiendo] = useState<string | null>(null);
+  const { showToast } = useApp();
   const cargar = useCallback(async () => {
     try { const r = await api.get<NegocioDetalle>(`/plataforma/negocios/${id}`); setD(r); setNotas(r.notasPlataforma ?? ''); } catch (e) { setError((e as Error).message); }
   }, [id]);
@@ -338,6 +403,11 @@ const Detalle: React.FC<{ id: string; planes: PlanLalan[]; catalogo: CatalogoMod
     if (!(await confirmar(comoPregunta(`¿Generar una clave temporal nueva para ${u.name}? Se le cerrará la sesión.`)))) return;
     try { const r = await api.post<{ claveTemporal: string }>(`/plataforma/negocios/${id}/usuarios/${u.id}/clave-temporal`, {}); setClave({ nombre: u.name, entraCon: [u.usuario, u.email].filter((x): x is string => !!x), clave: r.claveTemporal, salon: d?.nombre }); void cargar(); }
     catch (e) { setError((e as Error).message); }
+  };
+  const alCorregir = (nuevo: NegocioDetalle, aviso?: string) => {
+    setD(nuevo); setCorrigiendo(null); onCambio();
+    if (aviso) showToast('Datos corregidos, con un aviso', aviso, 'warning');
+    else showToast('Datos corregidos', 'Ya se ven en su ficha.', 'success');
   };
   const [entrando, setEntrando] = useState(false);
   /** El formulario de entrada: para qué, y si hay que cambiar algo (la dueña lo ve) */
@@ -397,7 +467,8 @@ const Detalle: React.FC<{ id: string; planes: PlanLalan[]; catalogo: CatalogoMod
         const adm = d.usuarios.find((u) => u.role === 'admin');
         if (!adm) return null;
         const tel = adm.telefono ?? d.sedes.find((x) => x.alertPhone)?.alertPhone ?? null;
-        return <ContactoDuena nombre={adm.name} telefono={tel} correo={adm.email} salon={d.nombre} sedes={d.sedes} />;
+        if (corrigiendo === adm.id) return <CorregirPersona negocioId={id} persona={adm} telefonoVisto={tel} esDuena onCancelar={() => setCorrigiendo(null)} onListo={alCorregir} />;
+        return <ContactoDuena nombre={adm.name} telefono={tel} correo={adm.email} salon={d.nombre} sedes={d.sedes} onCorregir={puede('negocios.claves') ? () => setCorrigiendo(adm.id) : undefined} />;
       })()}
       <LoTrajo negocioId={d.id} />
       {paraEntrar && (
@@ -518,10 +589,13 @@ const Detalle: React.FC<{ id: string; planes: PlanLalan[]; catalogo: CatalogoMod
       <div className="grid lg:grid-cols-2 gap-4">
         <div className="space-y-2">
           <div className="text-[0.75rem] font-bold uppercase tracking-wider text-slate-500">Usuarios</div>
-          {d.usuarios.map((u) => (
+          {d.usuarios.map((u) => corrigiendo === u.id && u.id !== d.usuarios.find((x) => x.role === 'admin')?.id ? (
+            <CorregirPersona key={u.id} negocioId={id} persona={u} telefonoVisto={u.telefono ?? null} esDuena={false} onCancelar={() => setCorrigiendo(null)} onListo={alCorregir} />
+          ) : (
             <div key={u.id} className={`flex items-center gap-2 text-[0.8125rem] ${u.active ? '' : 'opacity-50'}`}>
               <div className="flex-1 min-w-0"><b>{u.name}</b> <span className="text-slate-400">· {u.role === 'admin' ? 'Administración' : u.role === 'assistant' ? 'Asistente' : u.role}</span>
                 <div className="text-[0.75rem] text-slate-500 truncate">{[u.usuario, u.email].filter(Boolean).join(' · ')}{u.debeCambiarClave && <span className="text-amber-600"> · aún no entra</span>}{u.email && !u.correoConfirmadoEn && <span className="text-amber-600"> · correo sin confirmar</span>}</div></div>
+              {puede('negocios.claves') && u.role !== 'especialista' && <button type="button" onClick={() => setCorrigiendo(u.id)} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-800 cursor-pointer" title="Corregir nombre, teléfono o correo" aria-label={`Corregir los datos de ${u.name}`}><Pencil className="w-3.5 h-3.5 text-slate-500" /></button>}
               {puede('negocios.claves') && <button type="button" onClick={() => void nuevaClave(u)} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-800 cursor-pointer" title="Clave temporal nueva"><KeyRound className="w-3.5 h-3.5 text-slate-500" /></button>}
             </div>
           ))}
