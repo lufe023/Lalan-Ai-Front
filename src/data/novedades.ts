@@ -34,6 +34,36 @@ export const DIAS_NOVEDAD = 30;
 
 export const NOVEDADES: Novedad[] = [
   {
+    id: 'atender-sin-cita',
+    fecha: '2026-12-22',
+    titulo: 'Atiende a quien llega sin cita',
+    texto: 'En la Agenda y en la Sala, toca «Atender sin cita»: quién es, a qué viene y listo. Ya no hay que inventarle una cita.',
+    puntos: [
+      '«Se sienta ya»: queda en la Agenda en atención y su comanda abierta',
+      '«Darle turno»: entra en la fila y la llamas cuando le toque',
+      'La visita queda guardada en su ficha y sale en tus reportes',
+    ],
+    imagen: { pc: '/novedades/sin-cita-pc.webp', movil: '/novedades/sin-cita-movil.webp', alt: 'La ventana «Atender sin cita» con la clienta, el servicio y los botones «Darle turno» y «Se sienta ya»' },
+    pantalla: 'calendar',
+    boton: 'Llévame a la Agenda',
+  },
+  {
+    id: 'registra-tu-turno',
+    fecha: '2026-12-22',
+    titulo: 'Tus clientas toman su turno solas',
+    texto: 'Pon «Registra tu turno» en la pantalla del salón: quien llega escanea el código y toma su turno desde su teléfono.',
+    puntos: [
+      'Sirve con cita y sin cita',
+      'Su teléfono le dice cuántas van antes y le avisa cuando la llamas',
+      'El código cambia solo, para que nadie tome turnos sin estar en el salón',
+      'Agrégalo en Ajustes, en la Pantalla de Turnos',
+    ],
+    imagen: { pc: '/novedades/registra-turno-pc.webp', movil: '/novedades/registra-turno-movil.webp', alt: 'La pantalla del salón con el código «Registra tu turno» y los turnos en espera' },
+    pantalla: 'settings',
+    boton: 'Llévame a ponerlo',
+    preparar: () => { try { sessionStorage.setItem('lalan_ajustes_seccion', 'sala'); } catch { /* sin almacenamiento */ } },
+  },
+  {
     id: 'chat-que-empezaste-tu',
     fecha: '2026-12-12',
     titulo: 'Lalan no se mete en tus charlas',

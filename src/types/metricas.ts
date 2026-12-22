@@ -9,7 +9,7 @@ export interface Comparado {
   variacion: number | null;
 }
 
-export type CanalDeCita = 'vitrina' | 'whatsapp' | 'instagram' | 'messenger' | 'agenda' | 'sin_registro';
+export type CanalDeCita = 'vitrina' | 'whatsapp' | 'instagram' | 'messenger' | 'agenda' | 'sin_cita' | 'sin_registro';
 
 export interface FilaVisitas {
   clave: string;

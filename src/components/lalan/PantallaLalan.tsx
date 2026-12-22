@@ -1910,7 +1910,7 @@ const BurbujaLalan: React.FC<{
       </AnimatePresence>
       <AnimatePresence>
         {visible && (
-          <motion.div key="burbuja"
+          <motion.div key="burbuja" data-lalan-burbuja
             className={`fixed left-0 top-0 ${viva || arrastrando ? 'z-[410]' : 'z-40'}`}
             style={{ x, y, width: TAM_BURBUJA, height: TAM_BURBUJA }}
             initial={sinEntrada ? false : tragando ? { opacity: 0, scale: 0.7 } : { opacity: 0, scale: 0.4 }}

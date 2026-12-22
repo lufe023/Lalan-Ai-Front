@@ -380,7 +380,7 @@ export const CitasReportScreen: React.FC = () => {
                   <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate flex items-center gap-1.5">
                     {o.id === 'vitrina'
                       ? <Store className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
-                      : o.id === 'agenda' || o.id === 'sin_registro'
+                      : o.id === 'agenda' || o.id === 'sin_cita' || o.id === 'sin_registro'
                       ? <Users className="w-3.5 h-3.5 text-sky-500 shrink-0" />
                       : <Bot className="w-3.5 h-3.5 text-purple-500 shrink-0" />}
                     {o.nombre}
@@ -392,7 +392,7 @@ export const CitasReportScreen: React.FC = () => {
                 </div>
                 <div className="h-1.5 bg-slate-100 dark:bg-neutral-800 rounded-full overflow-hidden">
                   <div
-                    className={`h-full rounded-full transition-all duration-500 ${o.id === 'vitrina' ? 'bg-[var(--primary)]' : o.id === 'agenda' ? 'bg-sky-500' : o.id === 'sin_registro' ? 'bg-slate-300' : 'bg-purple-500'}`}
+                    className={`h-full rounded-full transition-all duration-500 ${o.id === 'vitrina' ? 'bg-[var(--primary)]' : o.id === 'agenda' || o.id === 'sin_cita' ? 'bg-sky-500' : o.id === 'sin_registro' ? 'bg-slate-300' : 'bg-purple-500'}`}
                     style={{ width: `${o.porcentaje}%` }}
                   />
                 </div>

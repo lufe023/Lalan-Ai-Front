@@ -10,6 +10,7 @@ import {
   Bot,
   CheckCircle2,
   Sparkles,
+  Armchair,
   Scissors,
   Footprints,
   HeartHandshake,
@@ -38,6 +39,7 @@ import { SelectorHora } from '../components/ui/SelectorHora';
 import { CitasPendientes, citasPendientes } from '../components/agenda/CitasPendientes';
 import { CambiarEspecialista } from '../components/agenda/CambiarEspecialista';
 import { ConfirmarCita, sinEspecialista } from '../components/agenda/ConfirmarCita';
+import { AtenderSinCita } from '../components/agenda/AtenderSinCita';
 import { AdelantoCita } from '../components/agenda/AdelantoCita';
 import { DomicilioCita } from '../components/agenda/DomicilioCita';
 import { DireccionNuevaCita, type DireccionElegida } from '../components/agenda/DireccionNuevaCita';
@@ -183,6 +185,7 @@ export const CalendarScreen: React.FC = () => {
     abrirPendiente(a);
   };
   const [showNewAptModal, setShowNewAptModal] = useState<boolean>(false);
+  const [sinCita, setSinCita] = useState(false);
   const [completionDialog, setCompletionDialog] = useState<{
     appointment: Appointment;
     type: 'past' | 'future';
@@ -552,6 +555,7 @@ export const CalendarScreen: React.FC = () => {
   return (
     <div id="calendar-screen" className="flex-1 w-full h-full flex flex-col overflow-hidden">
       {modalConfirmar}
+      <AtenderSinCita abierto={sinCita} onCerrar={() => setSinCita(false)} />
       <IOSHeader
         title="Agenda"
         subtitle={`${appointments.length} citas en total`}
@@ -569,6 +573,12 @@ export const CalendarScreen: React.FC = () => {
                 </button>
               ))}
             </div>
+            {puede('sala.operar') && (
+              <button type="button" onClick={() => setSinCita(true)} data-guia="atender-sin-cita" aria-label="Atender sin cita" title="Atender sin cita"
+                className="h-8 px-2.5 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] flex items-center gap-1 text-[0.75rem] font-bold ios-touch cursor-pointer hover:bg-[var(--primary)]/20 transition">
+                <Armchair className="w-4 h-4" /> <span className="hidden sm:inline">Atender sin cita</span>
+              </button>
+            )}
             <button
               onClick={() => setShowNewAptModal(true)}
               data-guia="nueva-cita" aria-label="Nueva cita"
@@ -783,7 +793,7 @@ export const CalendarScreen: React.FC = () => {
                           <div className="flex items-center justify-between text-[0.6875rem] text-slate-400 mt-1.5 pt-1 border-t border-slate-100 dark:border-neutral-800/60">
                             {sinEspecialista(apt) && ['pending', 'confirmed', 'confirmed_by_ai'].includes(apt.status)
                               ? <span className="font-bold text-amber-700 dark:text-amber-400">Sin especialista</span>
-                              : <span>{apt.staffName}</span>}
+                              : <span>{apt.staffName}{apt.sinCita ? ' · llegó sin cita' : ''}</span>}
                             <span className="font-semibold text-slate-700 dark:text-slate-300">{dinero(apt.price, apt.currencyCode)}</span>
                           </div>
                         </div>
@@ -988,6 +998,7 @@ export const CalendarScreen: React.FC = () => {
                     {sinEspecialista(activeAppointment)
                       ? <span className="font-semibold text-amber-700 dark:text-amber-400">Sin especialista</span>
                       : activeAppointment.staffName}
+                    {activeAppointment.sinCita && <span className="font-semibold">· Llegó sin cita</span>}
                     {/* Por confirmar se cambia en el panel de confirmar, sin escribirle aún a la clienta */}
                     {['confirmed', 'confirmed_by_ai'].includes(activeAppointment.status)
                       && new Date(activeAppointment.startsAt ?? `${activeAppointment.date}T${activeAppointment.time}`).getTime() > Date.now() && (

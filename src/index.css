@@ -296,3 +296,8 @@ input[type="datetime-local"] {
 input[type="date"]::-webkit-date-and-time-value {
   text-align: left;
 }
+
+/* En el teléfono la esfera de Lalan caía encima de «Se sienta ya»: se aparta mientras esa hoja está abierta */
+@media (max-width: 639px) {
+  body:has(#hoja-sin-cita) [data-lalan-burbuja] { visibility: hidden; }
+}

@@ -311,6 +311,8 @@ export interface Appointment {
   completedAt?: string;    // actual service delivery time (may differ from startsAt)
   /** Cuándo llegó de verdad */
   arrivedAt?: string;
+  /** Llegó sin cita: la visita se guardó al sentarla (o al cobrarle) */
+  sinCita?: boolean;
   /** La agendó la asistente por chat */
   bookedByAssistant?: boolean;
   /** El chat donde escribió con el código de su reserva de la Vitrina: el aviso le llega por ahí, gratis */

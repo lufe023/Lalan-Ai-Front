@@ -33,6 +33,7 @@ import { PriceListsScreen } from './screens/PriceListsScreen';
 import { GananciasScreen } from './screens/GananciasScreen';
 import { PantallaTurnos } from './screens/PantallaTurnos';
 import { ReproductorSala } from './screens/ReproductorSala';
+import { TurnoQrScreen } from './screens/TurnoQrScreen';
 import { PedirCancionScreen } from './screens/PedirCancionScreen';
 import VitrinaScreen from './screens/VitrinaScreen';
 import VitrinaCortaScreen from './screens/VitrinaCortaScreen';
@@ -360,6 +361,12 @@ function tokenDePedirCancion(): string | null {
   return m ? m[1] : null;
 }
 
+/** El QR «Registra tu turno» de la pantalla del salón: `#/turno/<código>` */
+function codigoDeTurno(): string | null {
+  const m = /^#\/turno\/([A-Za-z0-9_-]{20,})$/.exec(window.location.hash || '');
+  return m ? m[1] : null;
+}
+
 /** La Vitrina pública de una sede (#/v/:slug): donde las clientas reservan solas */
 function slugDeVitrina(): string | null {
   const m = /^#\/v\/([a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?)\/?$/.exec(window.location.hash || '');
@@ -405,6 +412,7 @@ export default function App() {
   const [tokenPantalla, setTokenPantalla] = React.useState<string | null>(tokenDePantalla);
   const [tokenReproductor, setTokenReproductor] = React.useState<string | null>(tokenDeReproductor);
   const [tokenPedirCancion, setTokenPedirCancion] = React.useState<string | null>(tokenDePedirCancion);
+  const [codigoTurno, setCodigoTurno] = React.useState<string | null>(codigoDeTurno);
   const [quiosco, setQuiosco] = React.useState<boolean>(esQuiosco);
   const [registroProveedor, setRegistroProveedor] = React.useState<boolean>(esRegistroProveedor);
   const [slugVitrina, setSlugVitrina] = React.useState<string | null>(slugDeVitrina);
@@ -418,7 +426,7 @@ export default function App() {
    * con el dedo. Con esta marca la página vuelve a desplazarse normal.
    */
   const paginaSuelta = !tokenPantalla && !tokenReproductor && !quiosco
-    && !!(vitrinaCorta || slugVitrina || registroProveedor || tokenPedirCancion);
+    && !!(vitrinaCorta || slugVitrina || registroProveedor || tokenPedirCancion || codigoTurno);
   React.useLayoutEffect(() => {
     const raiz = document.documentElement;
     raiz.classList.toggle('pagina-suelta', paginaSuelta);
@@ -430,6 +438,7 @@ export default function App() {
       setTokenPantalla(tokenDePantalla());
       setTokenReproductor(tokenDeReproductor());
       setTokenPedirCancion(tokenDePedirCancion());
+      setCodigoTurno(codigoDeTurno());
       setQuiosco(esQuiosco());
       setRegistroProveedor(esRegistroProveedor());
       setSlugVitrina(slugDeVitrina());
@@ -492,6 +501,14 @@ export default function App() {
       <MotionConfig reducedMotion="user">
         <VitrinaScreen slug={slugVitrina} />
       </MotionConfig>
+    );
+  }
+
+  if (codigoTurno) {
+    return (
+      <ThemeProvider>
+        <TurnoQrScreen codigo={codigoTurno} key={codigoTurno} />
+      </ThemeProvider>
     );
   }
 

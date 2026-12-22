@@ -214,6 +214,16 @@ export const EditorPizarra: React.FC = () => {
             {infoDe(bloque.tipo).descripcion}
           </p>
 
+          {bloque.tipo === 'qr_turno' && (
+            <input
+              value={bloque.config?.texto ?? ''}
+              onChange={e => cambiar(bloque.id, { config: { ...bloque.config, texto: e.target.value } })}
+              placeholder="Registra tu turno"
+              aria-label="Texto junto al código"
+              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 text-xs text-slate-900 dark:text-white"
+            />
+          )}
+
           {bloque.tipo === 'texto' && (
             <input
               value={bloque.config?.texto ?? ''}
