@@ -14,7 +14,7 @@
       var instalada = window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches);
       // El botón de los avisos de WhatsApp trae ?chat=<id> o ?cita=<id>: eso es de la app
       var aviso = /[?&](chat|cita)=/.test(location.search);
-      if (/^#\/(pantalla|reproductor|pedir-cancion)\//.test(h) || instalada || aviso) location.replace('/app/' + location.search + h);
+      if (/^#\/(pantalla|reproductor|pedir-cancion|turno)\//.test(h) || instalada || aviso) location.replace('/app/' + location.search + h);
     })();
   </script>
   <title>Agenda automática con IA para tu salón | Lalan AI</title>

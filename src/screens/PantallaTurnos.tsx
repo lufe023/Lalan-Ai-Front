@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence, LayoutGroup } from 'motion/react';
-import { Maximize2, Minimize2, Music2 } from 'lucide-react';
+import { Maximize2, Minimize2, Music2, Ticket } from 'lucide-react';
 import QRCode from 'qrcode';
-import { publicFetch, urlDePedirCancion } from '../services/api';
+import { publicFetch, urlDePedirCancion, urlDeTurno } from '../services/api';
 import { conectarComoPantalla, desconectar, alRecibir, estaConectado } from '../services/socket';
 import {
   activarSonido, sonidoListo, campanaDeLlamada, tinDeCambio, decir, fraseDeTurno, callar,
@@ -44,6 +44,8 @@ interface Pantalla {
     /** Bajar la música mientras se anuncia */
     bajar?: boolean;
   };
+  /** El código de «Registra tu turno» y en cuánto cambia; null si la pared no lo enseña */
+  turnoQr?: { codigo: string; cambiaEnMs: number } | null;
   /** Null = la pared usa el diseño de fábrica */
   bloques?: Bloque[] | null;
   /**
@@ -349,6 +351,27 @@ const QrMusica: React.FC<{ token: string | null; b: Bloque }> = ({ token, b }) =
   );
 };
 
+/** «Registra tu turno»: quien llega se anota desde su teléfono. El código cambia solo */
+const QrTurno: React.FC<{ codigo: string | null; b: Bloque }> = ({ codigo, b }) => {
+  const url = useMemo(() => (codigo ? urlDeTurno(codigo) : ''), [codigo]);
+  const qrSrc = useQrDataUrl(url);
+  // Ancho: el texto al lado. Alto: el texto debajo
+  const alLado = b.ancho > b.alto;
+  return (
+    <div className={`h-full w-full rounded-3xl bg-white/[0.06] p-[1.6vh] flex ${alLado ? 'flex-row' : 'flex-col'} items-center justify-center gap-[1.2vw] min-w-0 min-h-0 overflow-hidden select-none`}>
+      <div className={`${alLado ? 'h-full max-w-[60%]' : 'flex-1 min-h-0 max-w-full'} aspect-square bg-white rounded-2xl p-[0.6vh] flex items-center justify-center shrink-0 overflow-hidden`}>
+        {qrSrc
+          ? <img src={qrSrc} alt="Escanea para tomar tu turno" className="w-full h-full object-contain" />
+          : <Ticket className="w-1/2 h-1/2 text-neutral-300 animate-pulse" />}
+      </div>
+      <div className={`min-w-0 leading-tight ${alLado ? 'flex-1' : 'text-center shrink-0'}`}>
+        <div className="font-black" style={{ fontSize: 'clamp(1.1rem, 2vw, 2.4rem)' }}>{b.config?.texto?.trim() || 'Registra tu turno'}</div>
+        <p className="text-white/70 font-medium mt-[0.6vh]" style={{ fontSize: 'clamp(0.75rem, 1.05vw, 1.25rem)' }}>Escanea con tu teléfono, con cita o sin ella</p>
+      </div>
+    </div>
+  );
+};
+
 /**
  * Qué suena.
  *
@@ -511,6 +534,14 @@ export const PantallaTurnos: React.FC<{ token: string }> = ({ token }) => {
     }
   }, [token]);
 
+  /* El QR de «Registra tu turno» se cambia justo cuando vence, sin esperar al refresco */
+  const { codigo: codigoTurno, cambiaEnMs } = datos?.turnoQr ?? { codigo: null, cambiaEnMs: 0 };
+  useEffect(() => {
+    if (!codigoTurno) return;
+    const id = window.setTimeout(() => { void cargar(); }, cambiaEnMs + 500);
+    return () => window.clearTimeout(id);
+  }, [codigoTurno, cambiaEnMs, cargar]);
+
   /* La pared escucha la música igual que escucha los turnos: por el mismo
      socket y sin sesión. Mirar, siempre; sonar, solo si la sede lo pidió. */
   const musica = useMusicaSala();
@@ -649,6 +680,7 @@ export const PantallaTurnos: React.FC<{ token: string }> = ({ token }) => {
           return <QrMusica token={datos?.pedirToken ?? null} b={b} />;
         }
         return <Texto b={b} />;
+      case 'qr_turno':    return <QrTurno codigo={datos?.turnoQr?.codigo ?? null} b={b} />;
       case 'qr_musica':   return <QrMusica token={datos?.pedirToken ?? null} b={b} />;
       case 'musica':
         return (

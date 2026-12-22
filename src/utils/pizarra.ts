@@ -12,7 +12,7 @@ export const FILAS = 8;
 
 export type TipoBloque =
   | 'llamando' | 'en_atencion' | 'esperando' | 'reloj' | 'marca' | 'texto'
-  | 'musica' | 'qr_musica';
+  | 'musica' | 'qr_musica' | 'qr_turno';
 
 export interface Bloque {
   id: string;
@@ -65,6 +65,11 @@ export const CATALOGO: {
     tipo: 'qr_musica', nombre: 'QR Música', icono: '📱',
     descripcion: 'Código QR para que las clientas escaneen y sugieran canciones',
     ancho: 2, alto: 1,
+  },
+  {
+    tipo: 'qr_turno', nombre: 'Registra tu turno', icono: '🎟️',
+    descripcion: 'Quien llega escanea este código y toma su turno desde su teléfono, con cita o sin ella. Cambia solo. Si quitas el bloque, deja de dar turnos',
+    ancho: 4, alto: 3,
   },
   {
     tipo: 'texto', nombre: 'Mensaje', icono: '💬',

@@ -257,6 +257,10 @@ export const urlDeReproductor = (token: string) =>
 export const urlDePedirCancion = (token: string) =>
   `${window.location.origin}${window.location.pathname}#/pedir-cancion/${token}`;
 
+/** «Registra tu turno»: el código cambia cada pocos minutos, lo da la pared */
+export const urlDeTurno = (codigo: string) =>
+  `${window.location.origin}${window.location.pathname}#/turno/${codigo}`;
+
 /** La Vitrina pública de una sede, para compartirla o meterla en un QR */
 export const urlDeVitrina = (slug: string) =>
   `${window.location.origin}${window.location.pathname}#/v/${slug}`;

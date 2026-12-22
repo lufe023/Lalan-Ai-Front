@@ -1,14 +1,15 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { NumeroAnimado } from '../components/ui/movimiento';
 import { pedirSeccionAjustes } from '../components/ajustes/MenuAjustes';
 import { motion, AnimatePresence, LayoutGroup, useReducedMotion } from 'motion/react';
 import {
   Clock, Megaphone, Scissors, CheckCircle2, X, UserPlus,
-  Search, DoorOpen, ChevronRight, MapPin, Pencil,
+  DoorOpen, ChevronRight, MapPin, Pencil,
 } from 'lucide-react';
 import { useApp, QueueTicket, PorLlegar, SalonZone, SalonStaff } from '../context/AppContext';
 import { IOSHeader } from '../components/ui/IOSHeader';
 import { PageContent } from '../components/ui/PageContent';
+import { AtenderSinCita } from '../components/agenda/AtenderSinCita';
 import { alRecibir } from '../services/socket';
 
 /** Red de seguridad por si el socket se cae; el aviso en vivo es lo principal */
@@ -78,7 +79,7 @@ const TarjetaTurno: React.FC<{
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.97 }}
       transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }}
-      className="p-3 rounded-2xl bg-white dark:bg-neutral-900 border border-slate-200/80 dark:border-neutral-800 shadow-2xs flex items-center gap-3"
+      className="p-3 rounded-2xl bg-white dark:bg-neutral-900 border border-slate-200/80 dark:border-neutral-800 shadow-2xs flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2"
     >
       {/* El código es lo que se grita en la sala: manda en la tarjeta */}
       <div
@@ -87,7 +88,8 @@ const TarjetaTurno: React.FC<{
       >
         {t.code}
       </div>
-      <div className="min-w-0 flex-1">
+      {/* En el teléfono el nombre manda: si no caben, los botones bajan */}
+      <div className="min-w-[60%] sm:min-w-0 flex-1">
         <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
           {t.displayName}
         </div>
@@ -108,8 +110,10 @@ const TarjetaTurno: React.FC<{
             </>
           )}
         </div>
+        {/* De dónde salió y lo que hay que saber de ella: "viene con Ana", "tiene cita hoy a las 4" */}
+        {t.notes && <div className="text-[0.6875rem] text-amber-700 dark:text-amber-400 mt-0.5">{t.notes}</div>}
       </div>
-      <div className="shrink-0 flex items-center gap-1.5">
+      <div className="shrink-0 ml-auto flex items-center gap-1.5">
         {acciones}
         {/* Reasignar: el caso de la clienta que termina una cosa y pasa a
             otra en la misma visita, o del turno que salió sin especialista. */}
@@ -222,18 +226,12 @@ export const SalaScreen: React.FC = () => {
   const {
     sala, salaCargando, loadSala, darTurno, accionTurno, moverTurno,
     zonas, loadZonas, especialistas, loadEspecialistas,
-    clients, navigateTo,
+    navigateTo,
   } = useApp();
 
   const reduceMotion = useReducedMotion();
 
-  const [nuevoWalkIn, setNuevoWalkIn] = useState(false);
-  const [nombre, setNombre] = useState('');
-  const [motivo, setMotivo] = useState('');
-  const [zonaElegida, setZonaElegida] = useState<string>('');
-  const [staffElegida, setStaffElegida] = useState<string>('');
-  const [busca, setBusca] = useState('');
-  const [clienteElegido, setClienteElegido] = useState<string>('');
+  const [sinCita, setSinCita] = useState(false);
 
   // Reasignación: qué turno se está editando y con qué valores
   const [editando, setEditando] = useState<string | null>(null);
@@ -284,31 +282,6 @@ export const SalaScreen: React.FC = () => {
       document.removeEventListener('visibilitychange', alVolver);
     };
   }, [loadSala]);
-
-  const clientasFiltradas = useMemo(() => {
-    const q = busca.trim().toLowerCase();
-    const lista = clients ?? [];
-    return (q ? lista.filter(c => c.name.toLowerCase().includes(q)) : lista).slice(0, 12);
-  }, [clients, busca]);
-
-  const limpiarWalkIn = useCallback(() => {
-    setNuevoWalkIn(false);
-    setNombre(''); setMotivo(''); setZonaElegida(''); setStaffElegida('');
-    setBusca(''); setClienteElegido('');
-  }, []);
-
-  const crearWalkIn = useCallback(async () => {
-    const cl = clients?.find(c => c.id === clienteElegido);
-    const t = await darTurno({
-      clientId: cl?.id ?? null,
-      clientName: cl?.name ?? nombre,
-      zoneId: zonaElegida || null,
-      staffId: staffElegida || null,
-      reason: motivo || null,
-    });
-    if (t) limpiarWalkIn();
-  }, [clients, clienteElegido, nombre, zonaElegida, staffElegida, motivo, darTurno, limpiarWalkIn]);
-
 
   const Boton = ({ onClick, tono, children, title }: {
     onClick: () => void; tono: 'primary' | 'ghost' | 'danger';
@@ -389,98 +362,14 @@ export const SalaScreen: React.FC = () => {
           </div>
 
           {/* ── Walk-in ──────────────────────────────────────────── */}
-          {nuevoWalkIn ? (
-            <div className="p-3 rounded-2xl bg-white dark:bg-neutral-900 border border-slate-200/80 dark:border-neutral-800 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h3 className="text-[0.6875rem] font-bold uppercase tracking-wider text-slate-400">
-                  Llegó sin cita
-                </h3>
-                <button onClick={limpiarWalkIn} className="text-slate-400 hover:text-slate-600 cursor-pointer">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  value={clienteElegido ? (clients?.find(c => c.id === clienteElegido)?.name ?? '') : busca}
-                  onChange={e => { setBusca(e.target.value); setClienteElegido(''); setNombre(e.target.value); }}
-                  placeholder="Nombre, o busca si ya es clienta…"
-                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-xs text-slate-900 dark:text-white"
-                />
-              </div>
-              {!clienteElegido && busca.trim().length > 1 && (
-                <div className="flex flex-wrap gap-1">
-                  {clientasFiltradas.map(c => (
-                    <button
-                      key={c.id}
-                      onClick={() => { setClienteElegido(c.id); setNombre(c.name); setBusca(c.name); }}
-                      className="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-[0.75rem] font-semibold text-slate-700 dark:text-neutral-200 hover:border-[var(--primary)] hover:text-[var(--primary)] transition cursor-pointer"
-                    >
-                      {c.name}
-                    </button>
-                  ))}
-                  {!clientasFiltradas.length && (
-                    <span className="text-[0.75rem] text-slate-400 py-1">
-                      Sin ficha — se le da el turno igual, solo con el nombre.
-                    </span>
-                  )}
-                </div>
-              )}
-
-              <input
-                value={motivo}
-                onChange={e => setMotivo(e.target.value)}
-                placeholder="¿A qué viene? (manicure, corte…)"
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-xs text-slate-900 dark:text-white"
-              />
-
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={zonaElegida}
-                  onChange={e => setZonaElegida(e.target.value)}
-                  className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-xs text-slate-900 dark:text-white"
-                >
-                  <option value="">Zona automática</option>
-                  {zonasActivas.map(z => (
-                    <option key={z.id} value={z.id}>{z.prefix} · {z.name}</option>
-                  ))}
-                </select>
-                <select
-                  value={staffElegida}
-                  onChange={e => {
-                    const id = e.target.value;
-                    setStaffElegida(id);
-                    // Elegir especialista llena la zona: ya sabemos dónde
-                    // trabaja, preguntarlo otra vez es trabajo de más.
-                    const s = staffActivos.find(x => x.id === id);
-                    if (s?.zoneId) setZonaElegida(s.zoneId);
-                  }}
-                  className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-xs text-slate-900 dark:text-white"
-                >
-                  <option value="">Sin especialista</option>
-                  {staffActivos.map(s => (
-                    <option key={s.id} value={s.id}>{s.name} · {s.role}</option>
-                  ))}
-                </select>
-              </div>
-
-              <button
-                onClick={crearWalkIn}
-                disabled={!nombre.trim() && !clienteElegido}
-                className="w-full py-2.5 rounded-xl bg-[var(--primary)] text-white text-xs font-bold hover:opacity-90 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-              >
-                Dar turno
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={() => setNuevoWalkIn(true)}
+          <button
+              onClick={() => setSinCita(true)}
+              data-guia="atender-sin-cita"
               className="w-full py-2.5 rounded-2xl border border-dashed border-slate-300 dark:border-neutral-700 text-xs font-bold text-slate-500 dark:text-neutral-400 flex items-center justify-center gap-2 hover:border-[var(--primary)] hover:text-[var(--primary)] transition cursor-pointer"
             >
-              <UserPlus className="w-4 h-4" /> Llegó alguien sin cita
-            </button>
-          )}
+              <UserPlus className="w-4 h-4" /> Atender sin cita
+          </button>
+          <AtenderSinCita abierto={sinCita} onCerrar={() => setSinCita(false)} />
 
           <LayoutGroup id="sala">
             {/* ── En sillón ──────────────────────────────────────── */}

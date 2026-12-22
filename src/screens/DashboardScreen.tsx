@@ -4,7 +4,7 @@ import {
   AlertTriangle,
   ArrowDownRight,
   ArrowUpRight,
-  Bot,
+  Bot, Footprints,
   CalendarX2,
   CheckCircle2,
   ChevronRight,
@@ -622,6 +622,7 @@ const Contenido: React.FC<{ d: ResumenMetricas; dinero: (v: number) => string; n
 const IconoCanal: React.FC<{ canal: CanalDeCita }> = ({ canal }) => {
   if (canal === 'vitrina') return <Store className="w-3.5 h-3.5 text-[var(--primary)]" />;
   if (canal === 'agenda') return <CalendarX2 className="w-3.5 h-3.5 text-slate-400" />;
+  if (canal === 'sin_cita') return <Footprints className="w-3.5 h-3.5 text-[var(--primary)]" />;
   if (canal === 'sin_registro') return <Minus className="w-3.5 h-3.5 text-slate-300" />;
   return <Bot className="w-3.5 h-3.5 text-[var(--primary)]" />;
 };
