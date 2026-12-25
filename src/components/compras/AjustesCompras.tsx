@@ -47,7 +47,7 @@ export const AjustesCompras: React.FC<{ abierto: boolean; onClose: () => void }>
           })}
           <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-neutral-800/60">
             <span className="text-[0.8125rem] text-slate-700 dark:text-neutral-200"><b>Avisarme lo que falta</b>
-              <span className="block text-[0.6875rem] text-slate-500">Cada mañana, al teléfono, si algo bajó de su mínimo o no alcanza para las citas</span></span>
+              <span className="block text-[0.6875rem] text-slate-500">Por la mañana, al teléfono, cuando algo baja de su mínimo o no alcanza para las citas. Si nada cambia, te lo recuerda una vez por semana</span></span>
             <IOSToggle checked={a.avisarFaltantes} onChange={(v) => setA({ ...a, avisarFaltantes: v })} ariaLabel="Avisarme lo que falta" />
           </div>
           <EnlaceCorreoSalon onIr={onClose} />

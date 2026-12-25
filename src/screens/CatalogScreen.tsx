@@ -647,7 +647,7 @@ export const CatalogScreen: React.FC = () => {
         enVitrina: productForm.enVitrina,
         vitrinaPrecio: productForm.vitrinaPrecio,
         costPrice: productForm.costPrice !== '' ? Number(productForm.costPrice) : undefined,
-        minStock: productForm.minStock !== '' ? Number(productForm.minStock) : undefined,
+        minStock: Number(productForm.minStock) || 0, // vacío = sin mínimo
         alertThreshold: productForm.alertThreshold !== '' ? Number(productForm.alertThreshold) : undefined,
         hasLotTracking: productForm.hasLotTracking,
         lotStrategy: productForm.lotStrategy,
